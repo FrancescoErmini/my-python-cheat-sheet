@@ -1,41 +1,41 @@
 """
-RICETTE DESIGN PATTERN - quale pattern per quale problema
-==========================================================
-Trova il tuo caso nella tabella, vai alla classe/funzione: sotto trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 09_design_patterns/00_recipes_design_patterns.py`
+DESIGN PATTERN RECIPES - which pattern for which problem
+========================================================
+Find your case in the index, jump to the class/function: under it you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 09_design_patterns/00_recipes_design_patterns.py`
 
-Esempio unico per tutto il file: un servizio che invia notifiche.
+One running example for the whole file: a service that sends notifications.
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. CREARE OGGETTI
+1. CREATING OBJECTS
 
-  - crea_notificatore()                    l'implementazione da usare dipende da una stringa di configurazione e non vuoi una catena di if/elif. -> FACTORY + REGISTRY
-  - RichiestaBuilder                       un oggetto ha molti parametri opzionali e vuoi costruirlo passo passo in modo leggibile. -> BUILDER
+  - create_notifier()                      the implementation to use depends on a configuration string and you don't want an if/elif chain. -> FACTORY + REGISTRY
+  - RequestBuilder                         an object has many optional parameters and you want to build it step by step, readably. -> BUILDER
 
-2. COLLEGARE E SOSTITUIRE COMPONENTI
+2. CONNECTING AND SWAPPING COMPONENTS
 
-  - ServizioOrdini                         una classe usa un servizio esterno (DB, API, email) e vuoi poterlo sostituire (test, altro provider). -> DEPENDENCY INJECTION
-  - PushAdapter                            una libreria esterna fa ciò che ti serve ma con un'interfaccia DIVERSA dalla tua. -> ADAPTER
-  - ConLog                                 aggiungere comportamento trasversale (log, retry, cache, metriche) senza modificare la classe originale. -> DECORATOR
-  - Facade                                 un'operazione richiede di coordinare molti sottosistemi e vuoi esporre UN metodo semplice. -> FACADE
+  - OrderService                           a class uses an external service (DB, API, email) and you want to be able to swap it (tests, another provider). -> DEPENDENCY INJECTION
+  - PushAdapter                            an external library does what you need but with a DIFFERENT interface from yours. -> ADAPTER
+  - WithLogging                            adding cross-cutting behaviour (logging, retry, cache, metrics) without changing the original class. -> DECORATOR
+  - ShopFacade                             an operation requires coordinating many subsystems and you want to expose ONE simple method. -> FACADE
 
-3. SCEGLIERE E REAGIRE
+3. CHOOSING AND REACTING
 
-  - scegli_canale()                        lo stesso compito si fa in modi diversi e il modo si sceglie a runtime (algoritmo, canale, prezzo, routing). -> STRATEGY
-  - EventBus                               quando succede qualcosa (ordine creato) più parti indipendenti devono reagire, senza che chi emette le conosca. -> OBSERVER / PUB-SUB
-  - Ordine                                 un oggetto ha stati con transizioni ammesse (bozza -> pagato -> spedito) e vuoi impedire quelle illegali. -> STATE MACHINE
+  - choose_channel()                       the same task can be done in different ways and the way is chosen at runtime (algorithm, channel, pricing, routing). -> STRATEGY
+  - EventBus                               when something happens (order created) several independent parts must react, without the emitter knowing about them. -> OBSERVER / PUB-SUB
+  - Order                                  an object has states with allowed transitions (draft -> paid -> shipped) and you want to forbid illegal ones. -> STATE MACHINE
 
-4. DATI E ARCHITETTURA
+4. DATA AND ARCHITECTURE
 
-  - RepositoryInMemoria                    la logica di business non deve sapere DOVE sono salvati i dati (SQL, NoSQL, file, memoria). -> REPOSITORY
-  - composition_root()                     devi decidere DOVE si collegano tutte le dipendenze (main, avvio app). -> COMPOSITION ROOT / HEXAGONAL
+  - InMemoryRepository                     business logic must not know WHERE data is stored (SQL, NoSQL, files, memory). -> REPOSITORY
+  - composition_root()                     you need to decide WHERE all dependencies are wired (main, app start-up). -> COMPOSITION ROOT / HEXAGONAL
 
-5. FLUSSI DI ELABORAZIONE
+5. PROCESSING FLOWS
 
-  - catena_middleware()                    ogni richiesta deve passare per più passi indipendenti (auth, log, rate limit, validazione) prima dell'handler. -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
-  - Comando                                azioni da mettere in coda, registrare, ripetere o ANNULLARE (undo). -> COMMAND
+  - middleware_chain()                     every request must go through several independent steps (auth, logging, rate limiting, validation) before the handler. -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
+  - Command                                actions to queue, record, replay or UNDO. -> COMMAND
 <!-- /INDEX -->
 """
 from collections.abc import Callable
@@ -43,326 +43,326 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 
-class Notificatore(Protocol):
-    def invia(self, a: str, testo: str) -> str: ...
+class Notifier(Protocol):
+    def send(self, to: str, text: str) -> str: ...
 
 
 class Email:
-    def invia(self, a: str, testo: str) -> str:
-        return f"email a {a}: {testo}"
+    def send(self, to: str, text: str) -> str:
+        return f"email to {to}: {text}"
 
 
 class Sms:
-    def invia(self, a: str, testo: str) -> str:
-        return f"sms a {a}: {testo[:20]}"
+    def send(self, to: str, text: str) -> str:
+        return f"sms to {to}: {text[:20]}"
 
 
 # =============================================================================
-# 1. CREARE OGGETTI
+# 1. CREATING OBJECTS
 # =============================================================================
-REGISTRO: dict[str, Callable[[], Notificatore]] = {"email": Email, "sms": Sms}
+REGISTRY: dict[str, Callable[[], Notifier]] = {"email": Email, "sms": Sms}
 
 
-def crea_notificatore(tipo: str) -> Notificatore:
+def create_notifier(kind: str) -> Notifier:
     """
-    USE WHEN:   l'implementazione da usare dipende da una stringa di configurazione
-                e non vuoi una catena di if/elif.               -> FACTORY + REGISTRY
-    WHAT IT DOES:dict nome -> classe; aggiungere un tipo = una riga nel registro.
-    WATCH OUT:  errore chiaro se il nome non esiste.
+    USE WHEN:     the implementation to use depends on a configuration string
+                  and you don't want an if/elif chain.            -> FACTORY + REGISTRY
+    WHAT IT DOES: a dict name -> class; adding a kind = one line in the registry.
+    WATCH OUT:    give a clear error if the name doesn't exist.
     """
     try:
-        return REGISTRO[tipo]()
+        return REGISTRY[kind]()
     except KeyError:
-        raise ValueError(f"tipo sconosciuto {tipo!r}, disponibili {sorted(REGISTRO)}") from None
+        raise ValueError(f"unknown kind {kind!r}, available {sorted(REGISTRY)}") from None
 
 
 @dataclass
-class Richiesta:
+class Request:
     url: str
-    metodo: str = "GET"
-    header: dict = field(default_factory=dict)
+    method: str = "GET"
+    headers: dict = field(default_factory=dict)
     timeout: float = 10.0
 
 
-class RichiestaBuilder:
+class RequestBuilder:
     """
-    USE WHEN:   un oggetto ha molti parametri opzionali e vuoi costruirlo passo passo
-                in modo leggibile.                                 -> BUILDER
-    WHAT IT DOES:metodi che restituiscono self (fluent interface) e build() finale.
-    WATCH OUT:  in Python spesso bastano argomenti keyword con default o una dataclass.
+    USE WHEN:     an object has many optional parameters and you want to build it
+                  step by step, readably.                            -> BUILDER
+    WHAT IT DOES: methods that return self (fluent interface) and a final build().
+    WATCH OUT:    in Python keyword arguments with defaults or a dataclass are often enough.
     """
 
     def __init__(self, url: str) -> None:
-        self._r = Richiesta(url)
+        self._r = Request(url)
 
-    def post(self) -> "RichiestaBuilder":
-        self._r.metodo = "POST"
+    def post(self) -> "RequestBuilder":
+        self._r.method = "POST"
         return self
 
-    def con_header(self, k: str, v: str) -> "RichiestaBuilder":
-        self._r.header[k] = v
+    def with_header(self, k: str, v: str) -> "RequestBuilder":
+        self._r.headers[k] = v
         return self
 
-    def con_timeout(self, s: float) -> "RichiestaBuilder":
+    def with_timeout(self, s: float) -> "RequestBuilder":
         self._r.timeout = s
         return self
 
-    def build(self) -> Richiesta:
+    def build(self) -> Request:
         return self._r
 
 
 # =============================================================================
-# 2. COLLEGARE E SOSTITUIRE COMPONENTI
+# 2. CONNECTING AND SWAPPING COMPONENTS
 # =============================================================================
-class ServizioOrdini:
+class OrderService:
     """
-    USE WHEN:   una classe usa un servizio esterno (DB, API, email) e vuoi poterlo
-                sostituire (test, altro provider).          -> DEPENDENCY INJECTION
-    WHAT IT DOES:riceve la dipendenza nel costruttore, tipizzata con un Protocol.
-    WATCH OUT:  non creare la dipendenza dentro la classe (self.x = Email()):
-                viola la Dependency Inversion e rende impossibili i test.
+    USE WHEN:     a class uses an external service (DB, API, email) and you want to be
+                  able to swap it (tests, another provider).   -> DEPENDENCY INJECTION
+    WHAT IT DOES: receives the dependency in the constructor, typed with a Protocol.
+    WATCH OUT:    don't create the dependency inside the class (self.x = Email()):
+                  it breaks Dependency Inversion and makes testing impossible.
     """
 
-    def __init__(self, notificatore: Notificatore) -> None:
-        self.notificatore = notificatore
+    def __init__(self, notifier: Notifier) -> None:
+        self.notifier = notifier
 
-    def conferma(self, cliente: str, ordine: int) -> str:
-        return self.notificatore.invia(cliente, f"ordine {ordine} confermato")
+    def confirm(self, customer: str, order: int) -> str:
+        return self.notifier.send(customer, f"order {order} confirmed")
 
 
-class LibreriaPushEsterna:
+class ExternalPushLibrary:
     def send_push(self, device_token: str, payload: dict) -> dict:
         return {"status": "delivered", "to": device_token, "body": payload["body"]}
 
 
 class PushAdapter:
     """
-    USE WHEN:   una libreria esterna fa ciò che ti serve ma con un'interfaccia
-                DIVERSA dalla tua.                                     -> ADAPTER
-    WHAT IT DOES:implementa la tua interfaccia (invia) traducendo verso la loro (send_push).
-    WATCH OUT:  l'adapter cambia l'interfaccia; il decorator la mantiene.
+    USE WHEN:     an external library does what you need but with a DIFFERENT
+                  interface from yours.                               -> ADAPTER
+    WHAT IT DOES: implements your interface (send) by translating to theirs (send_push).
+    WATCH OUT:    an adapter changes the interface; a decorator keeps it.
     """
 
-    def __init__(self, lib: LibreriaPushEsterna) -> None:
+    def __init__(self, lib: ExternalPushLibrary) -> None:
         self.lib = lib
 
-    def invia(self, a: str, testo: str) -> str:
-        r = self.lib.send_push(a, {"body": testo})
-        return f"push {r['status']} a {r['to']}"
+    def send(self, to: str, text: str) -> str:
+        r = self.lib.send_push(to, {"body": text})
+        return f"push {r['status']} to {r['to']}"
 
 
-class ConLog:
+class WithLogging:
     """
-    USE WHEN:   aggiungere comportamento trasversale (log, retry, cache, metriche)
-                senza modificare la classe originale.              -> DECORATOR
-    WHAT IT DOES:avvolge un oggetto con la STESSA interfaccia e delega; si possono impilare.
-    WATCH OUT:  diverso dalla sintassi @decoratore di Python (che però è la stessa idea).
-    """
-
-    def __init__(self, interno: Notificatore) -> None:
-        self.interno, self.log = interno, []
-
-    def invia(self, a: str, testo: str) -> str:
-        self.log.append(f"invio a {a}")
-        return self.interno.invia(a, testo)
-
-
-class Facade:
-    """
-    USE WHEN:   un'operazione richiede di coordinare molti sottosistemi e vuoi
-                esporre UN metodo semplice.                          -> FACADE
-    WHAT IT DOES:un oggetto con metodi di alto livello che orchestra gli altri.
-    WATCH OUT:  non deve diventare una "god class": solo orchestrazione.
+    USE WHEN:     adding cross-cutting behaviour (logging, retry, cache, metrics)
+                  without changing the original class.               -> DECORATOR
+    WHAT IT DOES: wraps an object with the SAME interface and delegates; they can be stacked.
+    WATCH OUT:    not the same as Python's @decorator syntax (though it's the same idea).
     """
 
-    def __init__(self, magazzino: dict, notificatore: Notificatore) -> None:
-        self.magazzino, self.notificatore = magazzino, notificatore
+    def __init__(self, inner: Notifier) -> None:
+        self.inner, self.log = inner, []
 
-    def acquista(self, cliente: str, articolo: str) -> str:
-        if self.magazzino.get(articolo, 0) < 1:
-            return "esaurito"
-        self.magazzino[articolo] -= 1
-        return self.notificatore.invia(cliente, f"hai comprato {articolo}")
+    def send(self, to: str, text: str) -> str:
+        self.log.append(f"sending to {to}")
+        return self.inner.send(to, text)
+
+
+class ShopFacade:
+    """
+    USE WHEN:     an operation requires coordinating many subsystems and you want
+                  to expose ONE simple method.                        -> FACADE
+    WHAT IT DOES: an object with high-level methods that orchestrates the others.
+    WATCH OUT:    it must not become a "god class": orchestration only.
+    """
+
+    def __init__(self, stock: dict, notifier: Notifier) -> None:
+        self.stock, self.notifier = stock, notifier
+
+    def buy(self, customer: str, item: str) -> str:
+        if self.stock.get(item, 0) < 1:
+            return "out of stock"
+        self.stock[item] -= 1
+        return self.notifier.send(customer, f"you bought {item}")
 
 
 # =============================================================================
-# 3. SCEGLIERE E REAGIRE
+# 3. CHOOSING AND REACTING
 # =============================================================================
-def scegli_canale(priorita: str) -> Notificatore:
+def choose_channel(priority: str) -> Notifier:
     """
-    USE WHEN:   lo stesso compito si fa in modi diversi e il modo si sceglie a
-                runtime (algoritmo, canale, prezzo, routing).       -> STRATEGY
-    WHAT IT DOES:mappa condizione -> implementazione; in Python le strategie possono
-                essere semplici funzioni passate come argomento.
-    WATCH OUT:  aggiungere una strategia non deve richiedere modifiche al chiamante.
+    USE WHEN:     the same task can be done in different ways and the way is chosen at
+                  runtime (algorithm, channel, pricing, routing).    -> STRATEGY
+    WHAT IT DOES: maps condition -> implementation; in Python strategies can simply
+                  be functions passed as arguments.
+    WATCH OUT:    adding a strategy should not require changes to the caller.
     """
-    return {"alta": Sms(), "normale": Email()}[priorita]
+    return {"high": Sms(), "normal": Email()}[priority]
 
 
 class EventBus:
     """
-    USE WHEN:   quando succede qualcosa (ordine creato) più parti indipendenti devono
-                reagire, senza che chi emette le conosca.     -> OBSERVER / PUB-SUB
-    WHAT IT DOES:subscribe(evento, handler) registra; publish(evento, dati) chiama tutti.
-    WATCH OUT:  un handler che solleva non deve bloccare gli altri (qui gli errori
-                vengono raccolti).
+    USE WHEN:     when something happens (order created) several independent parts must
+                  react, without the emitter knowing about them.  -> OBSERVER / PUB-SUB
+    WHAT IT DOES: subscribe(event, handler) registers; publish(event, data) calls them all.
+    WATCH OUT:    a handler that raises must not block the others (errors are
+                  collected here).
     """
 
     def __init__(self) -> None:
-        self.handler: dict[str, list[Callable]] = {}
+        self.handlers: dict[str, list[Callable]] = {}
 
-    def subscribe(self, evento: str, fn: Callable) -> None:
-        self.handler.setdefault(evento, []).append(fn)
+    def subscribe(self, event: str, fn: Callable) -> None:
+        self.handlers.setdefault(event, []).append(fn)
 
-    def publish(self, evento: str, dati) -> list:
-        risultati = []
-        for fn in self.handler.get(evento, []):
+    def publish(self, event: str, data) -> list:
+        results = []
+        for fn in self.handlers.get(event, []):
             try:
-                risultati.append(fn(dati))
+                results.append(fn(data))
             except Exception as e:
-                risultati.append(e)
-        return risultati
+                results.append(e)
+        return results
 
 
-class Ordine:
+class Order:
     """
-    USE WHEN:   un oggetto ha stati con transizioni ammesse (bozza -> pagato ->
-                spedito) e vuoi impedire quelle illegali.     -> STATE MACHINE
-    WHAT IT DOES:tabella delle transizioni consentite; vai() controlla e cambia stato.
-    WATCH OUT:  tieni la tabella in un unico posto, non if sparsi nel codice.
+    USE WHEN:     an object has states with allowed transitions (draft -> paid ->
+                  shipped) and you want to forbid illegal ones.  -> STATE MACHINE
+    WHAT IT DOES: a table of allowed transitions; go() checks and changes state.
+    WATCH OUT:    keep the table in one place, not as ifs scattered through the code.
     """
-    TRANSIZIONI = {"bozza": {"pagato", "annullato"}, "pagato": {"spedito", "rimborsato"},
-                   "spedito": set(), "annullato": set(), "rimborsato": set()}
+    TRANSITIONS = {"draft": {"paid", "cancelled"}, "paid": {"shipped", "refunded"},
+                   "shipped": set(), "cancelled": set(), "refunded": set()}
 
     def __init__(self) -> None:
-        self.stato = "bozza"
+        self.state = "draft"
 
-    def vai(self, nuovo: str) -> None:
-        if nuovo not in self.TRANSIZIONI[self.stato]:
-            raise ValueError(f"transizione non ammessa: {self.stato} -> {nuovo}")
-        self.stato = nuovo
+    def go(self, new: str) -> None:
+        if new not in self.TRANSITIONS[self.state]:
+            raise ValueError(f"transition not allowed: {self.state} -> {new}")
+        self.state = new
 
 
 # =============================================================================
-# 4. DATI E ARCHITETTURA
+# 4. DATA AND ARCHITECTURE
 # =============================================================================
-class RepositoryOrdini(Protocol):
-    def salva(self, id: int, dati: dict) -> None: ...
-    def trova(self, id: int) -> dict | None: ...
+class OrderRepository(Protocol):
+    def save(self, id: int, data: dict) -> None: ...
+    def find(self, id: int) -> dict | None: ...
 
 
-class RepositoryInMemoria:
+class InMemoryRepository:
     """
-    USE WHEN:   la logica di business non deve sapere DOVE sono salvati i dati
-                (SQL, NoSQL, file, memoria).                    -> REPOSITORY
-    WHAT IT DOES:interfaccia orientata al dominio (salva/trova); l'implementazione
-                in memoria serve per i test, quella SQL per la produzione.
-    WATCH OUT:  Repository parla di dominio; DAO parla di tabelle/righe.
+    USE WHEN:     business logic must not know WHERE data is stored
+                  (SQL, NoSQL, files, memory).                     -> REPOSITORY
+    WHAT IT DOES: a domain-oriented interface (save/find); the in-memory implementation
+                  is for tests, the SQL one for production.
+    WATCH OUT:    a Repository speaks the domain's language; a DAO speaks tables/rows.
     """
 
     def __init__(self) -> None:
-        self._dati: dict[int, dict] = {}
+        self._data: dict[int, dict] = {}
 
-    def salva(self, id: int, dati: dict) -> None:
-        self._dati[id] = dati
+    def save(self, id: int, data: dict) -> None:
+        self._data[id] = data
 
-    def trova(self, id: int) -> dict | None:
-        return self._dati.get(id)
+    def find(self, id: int) -> dict | None:
+        return self._data.get(id)
 
 
-def composition_root(config: dict) -> ServizioOrdini:
+def composition_root(config: dict) -> OrderService:
     """
-    USE WHEN:   devi decidere DOVE si collegano tutte le dipendenze (main, avvio app).
+    USE WHEN:     you need to decide WHERE all dependencies are wired (main, app start-up).
                                                      -> COMPOSITION ROOT / HEXAGONAL
-    WHAT IT DOES:un unico punto crea gli adapter concreti dalla config e li inietta nel core.
-    WATCH OUT:  il core (logica) non importa mai librerie di infrastruttura;
-                le dipendenze puntano verso l'interno.
+    WHAT IT DOES: one single place builds the concrete adapters from config and injects them into the core.
+    WATCH OUT:    the core (logic) never imports infrastructure libraries;
+                  dependencies point inwards.
     """
-    notificatore = ConLog(crea_notificatore(config["canale"]))
-    return ServizioOrdini(notificatore)
+    notifier = WithLogging(create_notifier(config["channel"]))
+    return OrderService(notifier)
 
 
 # =============================================================================
-# 5. FLUSSI DI ELABORAZIONE
+# 5. PROCESSING FLOWS
 # =============================================================================
 Handler = Callable[[dict], dict]
 Middleware = Callable[[dict, Handler], dict]
 
 
-def catena_middleware(handler: Handler, *middleware: Middleware) -> Handler:
+def middleware_chain(handler: Handler, *middleware: Middleware) -> Handler:
     """
-    USE WHEN:   ogni richiesta deve passare per più passi indipendenti (auth, log,
-                rate limit, validazione) prima dell'handler.  -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
-    WHAT IT DOES:avvolge l'handler con i middleware: ognuno riceve (richiesta, prossimo)
-                e può modificare, fermare o passare avanti.
-    WATCH OUT:  l'ordine conta: il primo della lista è il più esterno.
+    USE WHEN:     every request must go through several independent steps (auth, logging,
+                  rate limiting, validation) before the handler.  -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
+    WHAT IT DOES: wraps the handler with the middleware: each one receives (request, next)
+                  and can modify, stop or pass it on.
+    WATCH OUT:    order matters: the first in the list is the outermost.
     """
     for mw in reversed(middleware):
         handler = (lambda m, h: lambda req: m(req, h))(mw, handler)
     return handler
 
 
-class Comando:
+class Command:
     """
-    USE WHEN:   azioni da mettere in coda, registrare, ripetere o ANNULLARE (undo).
+    USE WHEN:     actions to queue, record, replay or UNDO.
                                                                      -> COMMAND
-    WHAT IT DOES:ogni azione è un oggetto con esegui() e annulla(); una pila tiene la storia.
-    WATCH OUT:  annulla() deve riportare esattamente allo stato precedente.
+    WHAT IT DOES: each action is an object with execute() and undo(); a stack keeps the history.
+    WATCH OUT:    undo() must restore exactly the previous state.
     """
 
-    def __init__(self, saldo: dict, importo: int) -> None:
-        self.saldo, self.importo = saldo, importo
+    def __init__(self, balance: dict, amount: int) -> None:
+        self.balance, self.amount = balance, amount
 
-    def esegui(self) -> None:
-        self.saldo["valore"] += self.importo
+    def execute(self) -> None:
+        self.balance["value"] += self.amount
 
-    def annulla(self) -> None:
-        self.saldo["valore"] -= self.importo
+    def undo(self) -> None:
+        self.balance["value"] -= self.amount
 
 
 # =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
-    print("Factory:", crea_notificatore("sms").invia("ann", "ciao"))
-    print("Builder:", RichiestaBuilder("https://x").post().con_header("Auth", "t").con_timeout(3).build())
-    print("DI:", ServizioOrdini(Email()).conferma("ann", 7))
-    print("Adapter:", PushAdapter(LibreriaPushEsterna()).invia("device-1", "ciao"))
-    d = ConLog(Email())
-    d.invia("bob", "x")
+    print("Factory:", create_notifier("sms").send("ann", "hello"))
+    print("Builder:", RequestBuilder("https://x").post().with_header("Auth", "t").with_timeout(3).build())
+    print("DI:", OrderService(Email()).confirm("ann", 7))
+    print("Adapter:", PushAdapter(ExternalPushLibrary()).send("device-1", "hello"))
+    d = WithLogging(Email())
+    d.send("bob", "x")
     print("Decorator log:", d.log)
-    print("Facade:", Facade({"libro": 1}, Sms()).acquista("ann", "libro"))
-    print("Strategy:", scegli_canale("alta").invia("ann", "urgente"))
+    print("Facade:", ShopFacade({"book": 1}, Sms()).buy("ann", "book"))
+    print("Strategy:", choose_channel("high").send("ann", "urgent"))
     bus = EventBus()
-    bus.subscribe("ordine_creato", lambda o: f"email per {o}")
-    bus.subscribe("ordine_creato", lambda o: 1 / 0)
-    bus.subscribe("ordine_creato", lambda o: f"magazzino aggiornato per {o}")
-    print("Observer:", bus.publish("ordine_creato", 42))
-    o = Ordine()
-    o.vai("pagato")
+    bus.subscribe("order_created", lambda o: f"email for {o}")
+    bus.subscribe("order_created", lambda o: 1 / 0)
+    bus.subscribe("order_created", lambda o: f"stock updated for {o}")
+    print("Observer:", bus.publish("order_created", 42))
+    o = Order()
+    o.go("paid")
     try:
-        o.vai("bozza")
+        o.go("draft")
     except ValueError as e:
         print("State machine:", e)
-    repo = RepositoryInMemoria()
-    repo.salva(1, {"totale": 10})
-    print("Repository:", repo.trova(1))
-    print("Composition root:", composition_root({"canale": "email"}).conferma("zoe", 3))
+    repo = InMemoryRepository()
+    repo.save(1, {"total": 10})
+    print("Repository:", repo.find(1))
+    print("Composition root:", composition_root({"channel": "email"}).confirm("zoe", 3))
 
-    def auth(req, prossimo):
+    def auth(req, next_handler):
         if not req.get("token"):
             return {"status": 401}
-        return prossimo(req)
+        return next_handler(req)
 
-    def log(req, prossimo):
-        risposta = prossimo(req)
-        return {**risposta, "log": f"{req['path']} -> {risposta['status']}"}
-    app = catena_middleware(lambda req: {"status": 200}, log, auth)
+    def log(req, next_handler):
+        response = next_handler(req)
+        return {**response, "log": f"{req['path']} -> {response['status']}"}
+    app = middleware_chain(lambda req: {"status": 200}, log, auth)
     print("Middleware:", app({"path": "/a", "token": "t"}), app({"path": "/b"}))
-    conto, storia = {"valore": 0}, []
-    for imp in (10, 5):
-        cmd = Comando(conto, imp)
-        cmd.esegui()
-        storia.append(cmd)
-    storia.pop().annulla()
-    print("Command con undo:", conto)
+    account, history = {"value": 0}, []
+    for amt in (10, 5):
+        cmd = Command(account, amt)
+        cmd.execute()
+        history.append(cmd)
+    history.pop().undo()
+    print("Command with undo:", account)

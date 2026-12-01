@@ -8,34 +8,34 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. BASI**
+**1. BASICS**
 
 | Use when… | Function |
 |---|---|
-| una funzione può restituire un valore OPPURE niente. | [`cerca_utente()`](00_recipes_typing.py#L47) |
-| un parametro accetta solo alcuni valori stringa/numero precisi. | [`imposta_livello()`](00_recipes_typing.py#L57) |
-| dict con chiavi fisse (JSON da API) e vuoi tipizzare ogni chiave. | [`Utente`](00_recipes_typing.py#L66) |
-| tupla immutabile leggera con campi con nome. | [`Coordinata`](00_recipes_typing.py#L76) |
-| due valori hanno lo stesso tipo base ma significato diverso (UserId vs OrderId) e non vuoi confonderli. | [`carica()`](00_recipes_typing.py#L89) |
+| a function may return a value OR nothing. | [`find_user()`](00_recipes_typing.py#L47) |
+| a parameter only accepts a few specific string/number values. | [`set_level()`](00_recipes_typing.py#L57) |
+| a dict with fixed keys (JSON from an API) and you want to type each key. | [`User`](00_recipes_typing.py#L66) |
+| a lightweight immutable tuple with named fields. | [`Coordinate`](00_recipes_typing.py#L76) |
+| two values share a base type but mean different things (UserId vs OrderId) and you don't want to mix them up. | [`load()`](00_recipes_typing.py#L89) |
 
-**2. FUNZIONI E CALLBACK**
-
-| Use when… | Function |
-|---|---|
-| un parametro è una funzione (callback, strategia, handler). | [`applica()`](00_recipes_typing.py#L102) |
-| annotare un generatore. | [`numeri()`](00_recipes_typing.py#L111) |
-| il tipo di ritorno dipende dal tipo dell'argomento. | [`parse()`](00_recipes_typing.py#L124) |
-
-**3. GENERICI E CONTRATTI**
+**2. FUNCTIONS AND CALLBACKS**
 
 | Use when… | Function |
 |---|---|
-| una funzione lavora su qualunque tipo ma l'output ha lo STESSO tipo dell'input. -> TypeVar | [`primo()`](00_recipes_typing.py#L136) |
-| una classe contenitore riutilizzabile per tipi diversi. -> Generic | [`Cache`](00_recipes_typing.py#L146) |
-| vuoi un'interfaccia SENZA obbligare all'ereditarietà (duck typing verificato dal checker): dipendenze, fake nei test. -> Protocol | [`Salvabile`](00_recipes_typing.py#L164) |
-| scrivi una funzione di controllo e vuoi che il checker "capisca" il tipo dopo l'if. -> TypeGuard | [`e_lista_di_str()`](00_recipes_typing.py#L176) |
-| accetti "qualunque cosa" ma vuoi restare type-safe. | [`normalizza()`](00_recipes_typing.py#L186) |
-| tipizzare funzioni che accettano/restituiscono coroutine. | [`async esegui()`](00_recipes_typing.py#L198) |
+| a parameter is a function (callback, strategy, handler). | [`apply()`](00_recipes_typing.py#L102) |
+| annotating a generator. | [`numbers()`](00_recipes_typing.py#L111) |
+| the return type depends on the argument's type. | [`parse()`](00_recipes_typing.py#L124) |
+
+**3. GENERICS AND CONTRACTS**
+
+| Use when… | Function |
+|---|---|
+| a function works on any type but the output has the SAME type as the input. -> TypeVar | [`first()`](00_recipes_typing.py#L136) |
+| a reusable container class for different types. -> Generic | [`Cache`](00_recipes_typing.py#L146) |
+| you want an interface WITHOUT forcing inheritance (duck typing checked by the type checker): dependencies, fakes in tests. -> Protocol | [`Saveable`](00_recipes_typing.py#L164) |
+| you write a check function and want the checker to "understand" the type after the if. -> TypeGuard | [`is_list_of_str()`](00_recipes_typing.py#L176) |
+| you accept "anything" but want to stay type-safe. | [`normalize()`](00_recipes_typing.py#L186) |
+| typing functions that accept/return coroutines. | [`async run()`](00_recipes_typing.py#L198) |
 
 ## Deep dives
 

@@ -1,35 +1,35 @@
 """
-RICETTE OOP - quale strumento della programmazione a oggetti per quale caso
-============================================================================
-Trova il tuo caso nella tabella, vai alla classe/funzione: sotto trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 08_oop/00_recipes_oop.py`
+OOP RECIPES - which object-oriented tool for which case
+=======================================================
+Find your case in the index, jump to the class/function: under it you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 08_oop/00_recipes_oop.py`
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. MODELLARE DATI
+1. MODELLING DATA
 
-  - Prodotto                               una classe serve soprattutto a contenere dati. -> @dataclass
-  - Punto                                  dati immutabili da usare come chiavi di dict o in set. -> frozen=True
-  - Stato                                  un valore può essere solo uno di un insieme fisso (stati, ruoli). -> Enum
-  - Misura                                 milioni di piccoli oggetti e vuoi meno memoria. -> slots=True
+  - Product                                a class mostly exists to hold data. -> @dataclass
+  - Point                                  immutable data to use as dict keys or in sets. -> frozen=True
+  - Status                                 a value can only be one of a fixed set (states, roles). -> Enum
+  - Measurement                            millions of small objects and you want less memory. -> slots=True
 
-2. METODI E ATTRIBUTI
+2. METHODS AND ATTRIBUTES
 
-  - Conto                                  devi scegliere tra metodo di istanza, @classmethod, @staticmethod e @property.
-  - Versione                               oggetti da confrontare/ordinare (sorted, <, ==) o stampare bene.
-  - Carrello                               la tua classe deve comportarsi come un contenitore (len, for, in, []).
+  - Account                                choosing between an instance method, @classmethod, @staticmethod and @property.
+  - Version                                objects to compare/sort (sorted, <, ==) or print nicely.
+  - Cart                                   your class should behave like a container (len, for, in, []).
 
-3. EREDITARIETÀ E COMPOSIZIONE
+3. INHERITANCE AND COMPOSITION
 
-  - Esportatore                            più classi condividono uno schema fisso e solo alcuni passi cambiano; vuoi IMPEDIRE di istanziare classi incomplete. -> ABC + template method
-  - Negozio                                una classe "usa" altre (ha-un catalogo, ha-un esportatore) invece di "essere" una di loro. -> COMPOSIZIONE
-  - ConLogMixin                            un piccolo comportamento riutilizzabile da aggiungere a più classi diverse. -> MIXIN
+  - Exporter                               several classes share a fixed outline and only some steps change; you want to PREVENT instantiating incomplete classes. -> ABC + template method
+  - Shop                                   a class "uses" others (has-a catalogue, has-an exporter) instead of "being" one of them. -> COMPOSITION
+  - LoggingMixin                           a small reusable behaviour to add to several unrelated classes. -> MIXIN
 
-4. TRAPPOLE CLASSICHE
+4. CLASSIC PITFALLS
 
-  - copia_sicura()                         devi modificare una copia di una struttura annidata senza toccare l'originale. -> copy.deepcopy
-  - aggiungi_messaggio()                   un parametro opzionale è una lista/dict. -> default None
+  - safe_copy()                            you need to modify a copy of a nested structure without touching the original. -> copy.deepcopy
+  - add_message()                          an optional parameter is a list/dict. -> default None
 <!-- /INDEX -->
 """
 import copy
@@ -40,276 +40,276 @@ from functools import cached_property, total_ordering
 
 
 # =============================================================================
-# 1. MODELLARE DATI
+# 1. MODELLING DATA
 # =============================================================================
 @dataclass
-class Prodotto:
+class Product:
     """
-    USE WHEN:   una classe serve soprattutto a contenere dati.      -> @dataclass
-    WHAT IT DOES:genera __init__, __repr__, __eq__; default_factory per liste/dict.
-    WATCH OUT:  NON valida i tipi a runtime (per dati esterni: Pydantic).
-                Mai `tag: list = []` -> field(default_factory=list).
+    USE WHEN:     a class mostly exists to hold data.                -> @dataclass
+    WHAT IT DOES: generates __init__, __repr__, __eq__; default_factory for lists/dicts.
+    WATCH OUT:    it does NOT validate types at runtime (for external data: Pydantic).
+                  Never `tags: list = []` -> field(default_factory=list).
     """
-    nome: str
-    prezzo: float
-    tag: list[str] = field(default_factory=list)
+    name: str
+    price: float
+    tags: list[str] = field(default_factory=list)
 
-    def __post_init__(self) -> None:          # validazione manuale opzionale
-        if self.prezzo < 0:
-            raise ValueError("prezzo negativo")
+    def __post_init__(self) -> None:          # optional manual validation
+        if self.price < 0:
+            raise ValueError("negative price")
 
 
 @dataclass(frozen=True)
-class Punto:
+class Point:
     """
-    USE WHEN:   dati immutabili da usare come chiavi di dict o in set.  -> frozen=True
-    WHAT IT DOES:impedisce le modifiche; rende l'oggetto hashable; replace() per copie modificate.
-    WATCH OUT:  i campi mutabili interni (liste) restano modificabili: usa tuple.
+    USE WHEN:     immutable data to use as dict keys or in sets.     -> frozen=True
+    WHAT IT DOES: prevents changes; makes the object hashable; replace() for modified copies.
+    WATCH OUT:    mutable fields inside (lists) can still change: use tuples.
     """
     x: float
     y: float
 
 
-class Stato(Enum):
+class Status(Enum):
     """
-    USE WHEN:   un valore può essere solo uno di un insieme fisso (stati, ruoli).  -> Enum
-    WHAT IT DOES:costanti con nome, confrontabili con `is`, iterabili.
-    WATCH OUT:  Stato("attivo") converte da valore; Stato["ATTIVO"] da nome.
+    USE WHEN:     a value can only be one of a fixed set (states, roles).   -> Enum
+    WHAT IT DOES: named constants, comparable with `is`, iterable.
+    WATCH OUT:    Status("active") converts from a value; Status["ACTIVE"] from a name.
     """
-    ATTIVO = "attivo"
-    SOSPESO = "sospeso"
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
 
 
 @dataclass(slots=True)
-class Misura:
+class Measurement:
     """
-    USE WHEN:   milioni di piccoli oggetti e vuoi meno memoria.   -> slots=True
-    WHAT IT DOES:niente __dict__ per istanza: meno RAM, accesso più veloce.
-    WATCH OUT:  non puoi aggiungere attributi non dichiarati.
+    USE WHEN:     millions of small objects and you want less memory.  -> slots=True
+    WHAT IT DOES: no per-instance __dict__: less RAM, faster attribute access.
+    WATCH OUT:    you can't add attributes that weren't declared.
     """
-    valore: float
-    unita: str
+    value: float
+    unit: str
 
 
 # =============================================================================
-# 2. METODI E ATTRIBUTI
+# 2. METHODS AND ATTRIBUTES
 # =============================================================================
-class Conto:
+class Account:
     """
-    USE WHEN:   devi scegliere tra metodo di istanza, @classmethod, @staticmethod
-                e @property.
-    WHAT IT DOES:istanza (self) = usa lo stato; classmethod (cls) = costruttori
-                alternativi; staticmethod = utility senza stato; property = attributo
-                calcolato/validato; cached_property = calcolato una volta.
-    WATCH OUT:  classmethod con cls(...) funziona anche per le sottoclassi.
+    USE WHEN:     choosing between an instance method, @classmethod, @staticmethod
+                  and @property.
+    WHAT IT DOES: instance (self) = uses state; classmethod (cls) = alternative
+                  constructors; staticmethod = stateless utility; property = computed /
+                  validated attribute; cached_property = computed once.
+    WATCH OUT:    a classmethod that calls cls(...) also works for subclasses.
     """
-    tasso = 0.02                                   # attributo di classe (condiviso)
+    rate = 0.02                                    # class attribute (shared)
 
-    def __init__(self, titolare: str, saldo: float = 0) -> None:
-        self.titolare = titolare
-        self._saldo = saldo
+    def __init__(self, owner: str, balance: float = 0) -> None:
+        self.owner = owner
+        self._balance = balance
 
-    def deposita(self, x: float) -> None:          # istanza
-        self.saldo = self._saldo + x
+    def deposit(self, x: float) -> None:           # instance method
+        self.balance = self._balance + x
 
     @classmethod
-    def da_stringa(cls, s: str) -> "Conto":        # costruttore alternativo
-        nome, saldo = s.split(":")
-        return cls(nome, float(saldo))
+    def from_string(cls, s: str) -> "Account":     # alternative constructor
+        name, balance = s.split(":")
+        return cls(name, float(balance))
 
     @staticmethod
-    def iban_valido(iban: str) -> bool:            # utility
+    def is_valid_iban(iban: str) -> bool:          # utility
         return iban.startswith("IT") and len(iban) == 27
 
     @property
-    def saldo(self) -> float:
-        return self._saldo
+    def balance(self) -> float:
+        return self._balance
 
-    @saldo.setter
-    def saldo(self, v: float) -> None:
+    @balance.setter
+    def balance(self, v: float) -> None:
         if v < 0:
-            raise ValueError("saldo negativo")
-        self._saldo = v
+            raise ValueError("negative balance")
+        self._balance = v
 
     @cached_property
-    def report_costoso(self) -> str:
-        return f"report di {self.titolare}"
+    def expensive_report(self) -> str:
+        return f"report for {self.owner}"
 
 
 @total_ordering
-class Versione:
+class Version:
     """
-    USE WHEN:   oggetti da confrontare/ordinare (sorted, <, ==) o stampare bene.
-    WHAT IT DOES:__eq__ + __lt__ (total_ordering genera gli altri), __hash__ coerente
-                con __eq__, __repr__ per il debug, __str__ per l'utente.
-    WATCH OUT:  se definisci __eq__ devi definire __hash__ (o l'oggetto non è hashable).
+    USE WHEN:     objects to compare/sort (sorted, <, ==) or print nicely.
+    WHAT IT DOES: __eq__ + __lt__ (total_ordering generates the rest), a __hash__ consistent
+                  with __eq__, __repr__ for debugging, __str__ for users.
+    WATCH OUT:    if you define __eq__ you must define __hash__ (or the object isn't hashable).
     """
 
     def __init__(self, s: str) -> None:
-        self.parti = tuple(int(p) for p in s.split("."))
+        self.parts = tuple(int(p) for p in s.split("."))
 
     def __eq__(self, o) -> bool:
-        return isinstance(o, Versione) and self.parti == o.parti
+        return isinstance(o, Version) and self.parts == o.parts
 
-    def __lt__(self, o: "Versione") -> bool:
-        return self.parti < o.parti
+    def __lt__(self, o: "Version") -> bool:
+        return self.parts < o.parts
 
     def __hash__(self) -> int:
-        return hash(self.parti)
+        return hash(self.parts)
 
     def __repr__(self) -> str:
-        return f"Versione('{'.'.join(map(str, self.parti))}')"
+        return f"Version('{'.'.join(map(str, self.parts))}')"
 
 
-class Carrello:
+class Cart:
     """
-    USE WHEN:   la tua classe deve comportarsi come un contenitore (len, for, in, []).
-    WHAT IT DOES:implementa __len__, __iter__, __contains__, __getitem__.
-    WATCH OUT:  i "dunder" li chiama Python, non chiamarli direttamente.
+    USE WHEN:     your class should behave like a container (len, for, in, []).
+    WHAT IT DOES: implements __len__, __iter__, __contains__, __getitem__.
+    WATCH OUT:    "dunder" methods are called by Python; don't call them directly.
     """
 
     def __init__(self) -> None:
-        self._voci: list[Prodotto] = []
+        self._items: list[Product] = []
 
-    def aggiungi(self, p: Prodotto) -> None:
-        self._voci.append(p)
+    def add(self, p: Product) -> None:
+        self._items.append(p)
 
     def __len__(self) -> int:
-        return len(self._voci)
+        return len(self._items)
 
     def __iter__(self):
-        return iter(self._voci)
+        return iter(self._items)
 
-    def __contains__(self, nome: str) -> bool:
-        return any(p.nome == nome for p in self._voci)
+    def __contains__(self, name: str) -> bool:
+        return any(p.name == name for p in self._items)
 
-    def __getitem__(self, i: int) -> Prodotto:
-        return self._voci[i]
+    def __getitem__(self, i: int) -> Product:
+        return self._items[i]
 
 
 # =============================================================================
-# 3. EREDITARIETÀ E COMPOSIZIONE
+# 3. INHERITANCE AND COMPOSITION
 # =============================================================================
-class Esportatore(ABC):
+class Exporter(ABC):
     """
-    USE WHEN:   più classi condividono uno schema fisso e solo alcuni passi cambiano;
-                vuoi IMPEDIRE di istanziare classi incomplete.   -> ABC + template method
-    WHAT IT DOES:esporta() definisce lo scheletro; formatta() è @abstractmethod.
-    WATCH OUT:  per contratti senza ereditarietà usa typing.Protocol (07_typing).
+    USE WHEN:     several classes share a fixed outline and only some steps change;
+                  you want to PREVENT instantiating incomplete classes.  -> ABC + template method
+    WHAT IT DOES: export() defines the skeleton; format_row() is an @abstractmethod.
+    WATCH OUT:    for contracts without inheritance use typing.Protocol (07_typing).
     """
 
-    def esporta(self, righe: list[dict]) -> str:
-        return self.intestazione() + "\n".join(self.formatta(r) for r in righe)
+    def export(self, rows: list[dict]) -> str:
+        return self.header() + "\n".join(self.format_row(r) for r in rows)
 
-    def intestazione(self) -> str:
+    def header(self) -> str:
         return ""
 
     @abstractmethod
-    def formatta(self, riga: dict) -> str: ...
+    def format_row(self, row: dict) -> str: ...
 
 
-class EsportatoreCsv(Esportatore):
-    def intestazione(self) -> str:
-        return "nome,prezzo\n"
+class CsvExporter(Exporter):
+    def header(self) -> str:
+        return "name,price\n"
 
-    def formatta(self, riga: dict) -> str:
-        return f"{riga['nome']},{riga['prezzo']}"
+    def format_row(self, row: dict) -> str:
+        return f"{row['name']},{row['price']}"
 
 
-class Negozio:
+class Shop:
     """
-    USE WHEN:   una classe "usa" altre (ha-un catalogo, ha-un esportatore) invece
-                di "essere" una di loro.                  -> COMPOSIZIONE
-    WHAT IT DOES:riceve i componenti nel costruttore e delega; i componenti si
-                sostituiscono senza nuove sottoclassi.
-    WATCH OUT:  preferisci la composizione; eredita solo se vale "è-un" e il
-                sottotipo è davvero sostituibile (Liskov).
+    USE WHEN:     a class "uses" others (has-a catalogue, has-an exporter) instead
+                  of "being" one of them.                       -> COMPOSITION
+    WHAT IT DOES: receives its components in the constructor and delegates; components
+                  can be swapped without new subclasses.
+    WATCH OUT:    prefer composition; inherit only when "is-a" holds and the
+                  subtype is truly substitutable (Liskov).
     """
 
-    def __init__(self, esportatore: Esportatore) -> None:
-        self.esportatore = esportatore
-        self.catalogo: list[dict] = []
+    def __init__(self, exporter: Exporter) -> None:
+        self.exporter = exporter
+        self.catalogue: list[dict] = []
 
     def report(self) -> str:
-        return self.esportatore.esporta(self.catalogo)
+        return self.exporter.export(self.catalogue)
 
 
 class Base:
-    def saluta(self) -> str:
+    def greet(self) -> str:
         return "base"
 
 
-class ConLogMixin:
+class LoggingMixin:
     """
-    USE WHEN:   un piccolo comportamento riutilizzabile da aggiungere a più classi
-                diverse.                                          -> MIXIN
-    WHAT IT DOES:classe senza stato propria, combinata con ereditarietà multipla;
-                super() segue l'MRO (Classe.__mro__).
-    WATCH OUT:  metti i mixin PRIMA della classe base: class X(Mixin, Base).
+    USE WHEN:     a small reusable behaviour to add to several unrelated
+                  classes.                                         -> MIXIN
+    WHAT IT DOES: a class with no state of its own, combined via multiple inheritance;
+                  super() follows the MRO (Class.__mro__).
+    WATCH OUT:    put mixins BEFORE the base class: class X(Mixin, Base).
     """
 
-    def saluta(self) -> str:
-        return f"[log] {super().saluta()}"
+    def greet(self) -> str:
+        return f"[log] {super().greet()}"
 
 
-class Servizio(ConLogMixin, Base):
+class Service(LoggingMixin, Base):
     pass
 
 
 # =============================================================================
-# 4. TRAPPOLE CLASSICHE
+# 4. CLASSIC PITFALLS
 # =============================================================================
-def copia_sicura(dati: dict) -> tuple[dict, dict]:
+def safe_copy(data: dict) -> tuple[dict, dict]:
     """
-    USE WHEN:   devi modificare una copia di una struttura annidata senza toccare
-                l'originale.                               -> copy.deepcopy
-    WHAT IT DOES:restituisce (shallow, deep): la shallow condivide le liste interne,
-                la deep le duplica.
-    WATCH OUT:  dict.copy(), list(x), x[:] sono SHALLOW.
+    USE WHEN:     you need to modify a copy of a nested structure without touching
+                  the original.                                  -> copy.deepcopy
+    WHAT IT DOES: returns (shallow, deep): the shallow copy shares inner lists,
+                  the deep copy duplicates them.
+    WATCH OUT:    dict.copy(), list(x), x[:] are SHALLOW.
     """
-    return copy.copy(dati), copy.deepcopy(dati)
+    return copy.copy(data), copy.deepcopy(data)
 
 
-def aggiungi_messaggio(msg: str, storia: list[str] | None = None) -> list[str]:
+def add_message(msg: str, history: list[str] | None = None) -> list[str]:
     """
-    USE WHEN:   un parametro opzionale è una lista/dict.     -> default None
-    WHAT IT DOES:crea una nuova lista a ogni chiamata se non viene passata.
-    WATCH OUT:  `storia: list = []` viene creata UNA volta sola alla definizione
-                e condivisa tra tutte le chiamate.
+    USE WHEN:     an optional parameter is a list/dict.             -> default None
+    WHAT IT DOES: creates a new list on every call if none is passed.
+    WATCH OUT:    `history: list = []` is created ONCE, when the function is defined,
+                  and shared by every call.
     """
-    if storia is None:
-        storia = []
-    storia.append(msg)
-    return storia
+    if history is None:
+        history = []
+    history.append(msg)
+    return history
 
 
 # =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
-    p = Prodotto("penna", 1.5)
-    print("dataclass:", p, "| uguali:", p == Prodotto("penna", 1.5))
-    pt = Punto(1, 2)
+    p = Product("pen", 1.5)
+    print("dataclass:", p, "| equal:", p == Product("pen", 1.5))
+    pt = Point(1, 2)
     print("frozen:", {pt: "ok"}, replace(pt, x=9))
-    print("Enum:", Stato("attivo"), [s.value for s in Stato])
-    print("slots: ha __dict__?", hasattr(Misura(1, "kg"), "__dict__"))
-    c = Conto.da_stringa("ann:100")
-    c.deposita(50)
-    print("Conto:", c.saldo, Conto.iban_valido("IT" + "0" * 25), c.report_costoso)
+    print("Enum:", Status("active"), [s.value for s in Status])
+    print("slots: has __dict__?", hasattr(Measurement(1, "kg"), "__dict__"))
+    a = Account.from_string("ann:100")
+    a.deposit(50)
+    print("Account:", a.balance, Account.is_valid_iban("IT" + "0" * 25), a.expensive_report)
     try:
-        c.saldo = -1
+        a.balance = -1
     except ValueError as e:
         print("property setter:", e)
-    print("ordinamento:", sorted([Versione("1.10.0"), Versione("1.2.0"), Versione("1.9.9")]))
-    cart = Carrello()
-    cart.aggiungi(p)
-    print("contenitore:", len(cart), "penna" in cart, cart[0].nome, [x.nome for x in cart])
-    n = Negozio(EsportatoreCsv())
-    n.catalogo.append({"nome": "penna", "prezzo": 1.5})
-    print("composizione + template method:\n" + n.report())
-    print("mixin:", Servizio().saluta(), [k.__name__ for k in Servizio.__mro__])
+    print("ordering:", sorted([Version("1.10.0"), Version("1.2.0"), Version("1.9.9")]))
+    cart = Cart()
+    cart.add(p)
+    print("container:", len(cart), "pen" in cart, cart[0].name, [x.name for x in cart])
+    s = Shop(CsvExporter())
+    s.catalogue.append({"name": "pen", "price": 1.5})
+    print("composition + template method:\n" + s.report())
+    print("mixin:", Service().greet(), [k.__name__ for k in Service.__mro__])
     orig = {"a": [1]}
-    sh, dp = copia_sicura(orig)
+    sh, dp = safe_copy(orig)
     orig["a"].append(2)
-    print("copia: shallow", sh, "deep", dp)
-    print("default None:", aggiungi_messaggio("a"), aggiungi_messaggio("b"))
+    print("copy: shallow", sh, "deep", dp)
+    print("default None:", add_message("a"), add_message("b"))

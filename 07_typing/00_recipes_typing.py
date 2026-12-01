@@ -1,35 +1,35 @@
 """
-RICETTE TYPING - come annotare i casi tipici
-=============================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 07_typing/00_recipes_typing.py`
-Le annotazioni le controlla mypy/pyright, NON Python a runtime.
+TYPING RECIPES - how to annotate the common cases
+=================================================
+Find your case in the index, jump to the function: under it you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 07_typing/00_recipes_typing.py`
+Annotations are checked by mypy/pyright, NOT by Python at runtime.
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. BASI
+1. BASICS
 
-  - cerca_utente()                         una funzione può restituire un valore OPPURE niente.
-  - imposta_livello()                      un parametro accetta solo alcuni valori stringa/numero precisi.
-  - Utente                                 dict con chiavi fisse (JSON da API) e vuoi tipizzare ogni chiave.
-  - Coordinata                             tupla immutabile leggera con campi con nome.
-  - carica()                               due valori hanno lo stesso tipo base ma significato diverso (UserId vs OrderId) e non vuoi confonderli.
+  - find_user()                            a function may return a value OR nothing.
+  - set_level()                            a parameter only accepts a few specific string/number values.
+  - User                                   a dict with fixed keys (JSON from an API) and you want to type each key.
+  - Coordinate                             a lightweight immutable tuple with named fields.
+  - load()                                 two values share a base type but mean different things (UserId vs OrderId) and you don't want to mix them up.
 
-2. FUNZIONI E CALLBACK
+2. FUNCTIONS AND CALLBACKS
 
-  - applica()                              un parametro è una funzione (callback, strategia, handler).
-  - numeri()                               annotare un generatore.
-  - parse()                                il tipo di ritorno dipende dal tipo dell'argomento.
+  - apply()                                a parameter is a function (callback, strategy, handler).
+  - numbers()                              annotating a generator.
+  - parse()                                the return type depends on the argument's type.
 
-3. GENERICI E CONTRATTI
+3. GENERICS AND CONTRACTS
 
-  - primo()                                una funzione lavora su qualunque tipo ma l'output ha lo STESSO tipo dell'input. -> TypeVar
-  - Cache                                  una classe contenitore riutilizzabile per tipi diversi. -> Generic
-  - Salvabile                              vuoi un'interfaccia SENZA obbligare all'ereditarietà (duck typing verificato dal checker): dipendenze, fake nei test. -> Protocol
-  - e_lista_di_str()                       scrivi una funzione di controllo e vuoi che il checker "capisca" il tipo dopo l'if. -> TypeGuard
-  - normalizza()                           accetti "qualunque cosa" ma vuoi restare type-safe.
-  - async esegui()                         tipizzare funzioni che accettano/restituiscono coroutine.
+  - first()                                a function works on any type but the output has the SAME type as the input. -> TypeVar
+  - Cache                                  a reusable container class for different types. -> Generic
+  - Saveable                               you want an interface WITHOUT forcing inheritance (duck typing checked by the type checker): dependencies, fakes in tests. -> Protocol
+  - is_list_of_str()                       you write a check function and want the checker to "understand" the type after the if. -> TypeGuard
+  - normalize()                            you accept "anything" but want to stay type-safe.
+  - async run()                            typing functions that accept/return coroutines.
 <!-- /INDEX -->
 """
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
@@ -42,42 +42,42 @@ V = TypeVar("V")
 
 
 # =============================================================================
-# 1. BASI
+# 1. BASICS
 # =============================================================================
-def cerca_utente(id: int, utenti: Mapping[int, str]) -> str | None:
+def find_user(id: int, users: Mapping[int, str]) -> str | None:
     """
-    USE WHEN:   una funzione può restituire un valore OPPURE niente.
-    WHAT IT DOES:`X | None` (3.10+) = Optional[X]; il chiamante deve gestire None.
-    WATCH OUT:  Mapping/Sequence/Iterable nei parametri (accetti di più),
-                tipi concreti (dict, list) nei valori di ritorno.
+    USE WHEN:     a function may return a value OR nothing.
+    WHAT IT DOES: `X | None` (3.10+) = Optional[X]; the caller has to handle None.
+    WATCH OUT:    Mapping/Sequence/Iterable for parameters (accept more),
+                  concrete types (dict, list) for return values.
     """
-    return utenti.get(id)
+    return users.get(id)
 
 
-def imposta_livello(livello: Literal["debug", "info", "error"]) -> str:
+def set_level(level: Literal["debug", "info", "error"]) -> str:
     """
-    USE WHEN:   un parametro accetta solo alcuni valori stringa/numero precisi.
-    WHAT IT DOES:Literal[...]: il type checker segnala valori non ammessi.
-    WATCH OUT:  per insiemi più ricchi o con comportamento usa Enum.
+    USE WHEN:     a parameter only accepts a few specific string/number values.
+    WHAT IT DOES: Literal[...]: the type checker flags values that aren't allowed.
+    WATCH OUT:    for richer sets or values with behaviour use an Enum.
     """
-    return livello.upper()
+    return level.upper()
 
 
-class Utente(TypedDict):
+class User(TypedDict):
     """
-    USE WHEN:   dict con chiavi fisse (JSON da API) e vuoi tipizzare ogni chiave.
-    WHAT IT DOES:TypedDict: a runtime è un normale dict, il checker conosce le chiavi.
-    WATCH OUT:  nessuna validazione a runtime (per quella: Pydantic).
+    USE WHEN:     a dict with fixed keys (JSON from an API) and you want to type each key.
+    WHAT IT DOES: TypedDict: a plain dict at runtime, the checker knows the keys.
+    WATCH OUT:    no runtime validation (for that: Pydantic).
     """
     id: int
-    nome: str
+    name: str
 
 
-class Coordinata(NamedTuple):
+class Coordinate(NamedTuple):
     """
-    USE WHEN:   tupla immutabile leggera con campi con nome.
-    WHAT IT DOES:accesso per nome (c.lat) e per indice/unpacking.
-    WATCH OUT:  alternativa moderna: @dataclass(frozen=True).
+    USE WHEN:     a lightweight immutable tuple with named fields.
+    WHAT IT DOES: access by name (c.lat) and by index/unpacking.
+    WATCH OUT:    modern alternative: @dataclass(frozen=True).
     """
     lat: float
     lon: float
@@ -86,33 +86,33 @@ class Coordinata(NamedTuple):
 UserId = NewType("UserId", int)
 
 
-def carica(uid: UserId) -> str:
+def load(uid: UserId) -> str:
     """
-    USE WHEN:   due valori hanno lo stesso tipo base ma significato diverso
-                (UserId vs OrderId) e non vuoi confonderli.
-    WHAT IT DOES:NewType crea un tipo distinto per il checker, costo zero a runtime.
-    WATCH OUT:  carica(5) è un errore per mypy, carica(UserId(5)) no.
+    USE WHEN:     two values share a base type but mean different things
+                  (UserId vs OrderId) and you don't want to mix them up.
+    WHAT IT DOES: NewType creates a distinct type for the checker, zero runtime cost.
+    WATCH OUT:    load(5) is an error for mypy, load(UserId(5)) isn't.
     """
-    return f"utente {uid}"
+    return f"user {uid}"
 
 
 # =============================================================================
-# 2. FUNZIONI E CALLBACK
+# 2. FUNCTIONS AND CALLBACKS
 # =============================================================================
-def applica(fn: Callable[[int], str], valori: Iterable[int]) -> list[str]:
+def apply(fn: Callable[[int], str], values: Iterable[int]) -> list[str]:
     """
-    USE WHEN:   un parametro è una funzione (callback, strategia, handler).
-    WHAT IT DOES:Callable[[arg1, arg2], ritorno].
-    WATCH OUT:  per una coroutine: Callable[[int], Awaitable[str]].
+    USE WHEN:     a parameter is a function (callback, strategy, handler).
+    WHAT IT DOES: Callable[[arg1, arg2], return_type].
+    WATCH OUT:    for a coroutine: Callable[[int], Awaitable[str]].
     """
-    return [fn(v) for v in valori]
+    return [fn(v) for v in values]
 
 
-def numeri(n: int) -> Iterator[int]:
+def numbers(n: int) -> Iterator[int]:
     """
-    USE WHEN:   annotare un generatore.
-    WHAT IT DOES:Iterator[T] (o Generator[YieldT, SendT, ReturnT] se usi send/return).
-    WATCH OUT:  per async generator: AsyncIterator[T].
+    USE WHEN:     annotating a generator.
+    WHAT IT DOES: Iterator[T] (or Generator[YieldT, SendT, ReturnT] if you use send/return).
+    WATCH OUT:    for an async generator: AsyncIterator[T].
     """
     yield from range(n)
 
@@ -123,31 +123,31 @@ def parse(x: str) -> int: ...
 def parse(x: bytes) -> str: ...
 def parse(x):
     """
-    USE WHEN:   il tipo di ritorno dipende dal tipo dell'argomento.
-    WHAT IT DOES:@overload dichiara le combinazioni; l'ultima def è l'implementazione.
-    WATCH OUT:  le versioni @overload non vengono mai eseguite.
+    USE WHEN:     the return type depends on the argument's type.
+    WHAT IT DOES: @overload declares the combinations; the last def is the implementation.
+    WATCH OUT:    the @overload versions are never executed.
     """
     return int(x) if isinstance(x, str) else x.decode()
 
 
 # =============================================================================
-# 3. GENERICI E CONTRATTI
+# 3. GENERICS AND CONTRACTS
 # =============================================================================
-def primo(elementi: Sequence[T]) -> T:
+def first(items: Sequence[T]) -> T:
     """
-    USE WHEN:   una funzione lavora su qualunque tipo ma l'output ha lo STESSO tipo
-                dell'input.                                   -> TypeVar
-    WHAT IT DOES:primo([1,2]) è int, primo(["a"]) è str per il checker.
-    WATCH OUT:  con Any perderesti l'informazione. Python 3.12+: def primo[T](...).
+    USE WHEN:     a function works on any type but the output has the SAME type
+                  as the input.                                 -> TypeVar
+    WHAT IT DOES: first([1, 2]) is int, first(["a"]) is str for the checker.
+    WATCH OUT:    with Any you'd lose that information. Python 3.12+: def first[T](...).
     """
-    return elementi[0]
+    return items[0]
 
 
 class Cache(Generic[K, V]):
     """
-    USE WHEN:   una classe contenitore riutilizzabile per tipi diversi.  -> Generic
-    WHAT IT DOES:Cache[str, int]() accetta solo chiavi str e valori int.
-    WATCH OUT:  Python 3.12+: class Cache[K, V]: ...
+    USE WHEN:     a reusable container class for different types.   -> Generic
+    WHAT IT DOES: Cache[str, int]() only accepts str keys and int values.
+    WATCH OUT:    Python 3.12+: class Cache[K, V]: ...
     """
 
     def __init__(self) -> None:
@@ -161,70 +161,70 @@ class Cache(Generic[K, V]):
 
 
 @runtime_checkable
-class Salvabile(Protocol):
+class Saveable(Protocol):
     """
-    USE WHEN:   vuoi un'interfaccia SENZA obbligare all'ereditarietà (duck typing
-                verificato dal checker): dipendenze, fake nei test.  -> Protocol
-    WHAT IT DOES:qualunque classe con un metodo salva(str) -> None è Salvabile.
-    WATCH OUT:  @runtime_checkable permette isinstance ma controlla solo i NOMI
-                dei metodi, non le firme.
+    USE WHEN:     you want an interface WITHOUT forcing inheritance (duck typing checked
+                  by the type checker): dependencies, fakes in tests.   -> Protocol
+    WHAT IT DOES: any class with a save(str) -> None method is Saveable.
+    WATCH OUT:    @runtime_checkable enables isinstance but only checks method NAMES,
+                  not signatures.
     """
 
-    def salva(self, dati: str) -> None: ...
+    def save(self, data: str) -> None: ...
 
 
-def e_lista_di_str(x: list[Any]) -> TypeGuard[list[str]]:
+def is_list_of_str(x: list[Any]) -> TypeGuard[list[str]]:
     """
-    USE WHEN:   scrivi una funzione di controllo e vuoi che il checker "capisca"
-                il tipo dopo l'if.                               -> TypeGuard
-    WHAT IT DOES:se restituisce True, x viene trattato come list[str].
-    WATCH OUT:  per controlli semplici basta isinstance (narrowing automatico).
+    USE WHEN:     you write a check function and want the checker to "understand"
+                  the type after the if.                           -> TypeGuard
+    WHAT IT DOES: if it returns True, x is treated as list[str].
+    WATCH OUT:    for simple checks isinstance is enough (automatic narrowing).
     """
     return all(isinstance(v, str) for v in x)
 
 
-def normalizza(valore: object) -> str:
+def normalize(value: object) -> str:
     """
-    USE WHEN:   accetti "qualunque cosa" ma vuoi restare type-safe.
-    WHAT IT DOES:`object` obbliga a restringere con isinstance prima di usarlo;
-                `Any` disattiva i controlli (evitalo).
-    WATCH OUT:  Any si propaga e nasconde bug.
+    USE WHEN:     you accept "anything" but want to stay type-safe.
+    WHAT IT DOES: `object` forces you to narrow with isinstance before using it;
+                  `Any` turns checking off (avoid it).
+    WATCH OUT:    Any spreads and hides bugs.
     """
-    if isinstance(valore, str):
-        return valore.strip()
-    return str(valore)
+    if isinstance(value, str):
+        return value.strip()
+    return str(value)
 
 
-async def esegui(fn: Callable[[], Awaitable[T]]) -> T:
+async def run(fn: Callable[[], Awaitable[T]]) -> T:
     """
-    USE WHEN:   tipizzare funzioni che accettano/restituiscono coroutine.
-    WHAT IT DOES:Awaitable[T] per "qualcosa che si può awaitare e restituisce T".
-    WATCH OUT:  una funzione `async def f() -> int` ha tipo Callable[[], Coroutine[Any, Any, int]].
+    USE WHEN:     typing functions that accept/return coroutines.
+    WHAT IT DOES: Awaitable[T] means "something you can await that returns T".
+    WATCH OUT:    an `async def f() -> int` has type Callable[[], Coroutine[Any, Any, int]].
     """
     return await fn()
 
 
 if __name__ == "__main__":
     import asyncio
-    print("Optional:", cerca_utente(1, {1: "ann"}), cerca_utente(2, {}))
-    print("Literal:", imposta_livello("info"))
-    u: Utente = {"id": 1, "nome": "ann"}
-    print("TypedDict:", u, "| NamedTuple:", Coordinata(45.4, 9.2).lat)
-    print("NewType:", carica(UserId(5)))
-    print("Callable:", applica(str, [1, 2]), "| Iterator:", list(numeri(3)))
+    print("Optional:", find_user(1, {1: "ann"}), find_user(2, {}))
+    print("Literal:", set_level("info"))
+    u: User = {"id": 1, "name": "ann"}
+    print("TypedDict:", u, "| NamedTuple:", Coordinate(45.4, 9.2).lat)
+    print("NewType:", load(UserId(5)))
+    print("Callable:", apply(str, [1, 2]), "| Iterator:", list(numbers(3)))
     print("overload:", parse("42"), parse(b"ok"))
-    print("TypeVar:", primo([1, 2]), primo("abc"))
+    print("TypeVar:", first([1, 2]), first("abc"))
     c: Cache[str, int] = Cache()
     c.set("a", 1)
     print("Generic:", c.get("a"))
 
-    class FileFinto:
-        def salva(self, dati: str) -> None:
+    class FakeFile:
+        def save(self, data: str) -> None:
             pass
-    print("Protocol:", isinstance(FileFinto(), Salvabile))
-    print("TypeGuard:", e_lista_di_str(["a", "b"]), e_lista_di_str(["a", 1]))
-    print("object:", normalizza("  x "), normalizza(3))
+    print("Protocol:", isinstance(FakeFile(), Saveable))
+    print("TypeGuard:", is_list_of_str(["a", "b"]), is_list_of_str(["a", 1]))
+    print("object:", normalize("  x "), normalize(3))
 
     async def f() -> int:
         return 7
-    print("Awaitable:", asyncio.run(esegui(f)))
+    print("Awaitable:", asyncio.run(run(f)))
