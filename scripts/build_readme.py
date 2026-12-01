@@ -78,7 +78,7 @@ for f in sorted((ROOT / "exercises").glob("*.py")):
     d = ast.get_docstring(ast.parse(f.read_text(encoding="utf-8"))) or ""
     title = d.splitlines()[0].split(" - ", 1)[-1] if d else f.stem
     parts = re.findall(r"^\s*PART (\d+) - ([^(\n]+)", d, re.M)
-    out.append(f"| {title} | " + " → ".join(f"{n}. {t.strip()}" for n, t in parts) + f" | [`{f.name}`](exercises/{f.name}) |")
+    out.append(f"| {title} | " + " → ".join(f"{n}. {t.strip()}" for n, t in parts).replace("__", r"\_\_") + f" | [`{f.name}`](exercises/{f.name}) |")
 
 keywords, faq = {}, []
 for folder, (title, _) in TOPICS.items():

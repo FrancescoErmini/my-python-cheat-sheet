@@ -1,23 +1,23 @@
 """
-ESERCIZIO 7 - Context manager: acquisire e rilasciare risorse in modo sicuro
-=============================================================================
-Hai una "connessione" a un database finto. Deve SEMPRE essere chiusa, anche
-se il codice in mezzo solleva un'eccezione.
+EXERCISE 7 - Context managers: acquire and release resources safely
+===================================================================
+You have a "connection" to a fake database. It must ALWAYS be closed, even
+if the code in between raises an exception.
 
-PART 1 - try/finally a mano (3')
-PART 2 - Classe con __enter__ / __exit__ (5')
-    `with Connessione() as c:` ; stampa se c'è stata un'eccezione.
-PART 3 - Transazione: commit se ok, rollback se eccezione (5')
-PART 4 - @contextmanager con yield (5')
-    Stessa transazione scritta come generatore.
-PART 5 - Sopprimere un'eccezione: __exit__ che restituisce True (3')
-    e contextlib.suppress.
-PART 6 - Pool di connessioni con queue.Queue + context manager (7')
-    Più thread prendono e restituiscono connessioni; timeout se il pool è vuoto.
-PART 7 - Numero variabile di risorse con ExitStack; versione async (5')
+PART 1 - try/finally by hand
+PART 2 - Class with __enter__ / __exit__
+    `with Connection() as c:` ; print whether an exception happened.
+PART 3 - Transaction: commit if ok, rollback on exception
+PART 4 - @contextmanager with yield
+    The same transaction written as a generator.
+PART 5 - Suppressing an exception: an __exit__ that returns True
+    and contextlib.suppress.
+PART 6 - Connection pool with queue.Queue + context manager
+    Several threads take and return connections; timeout if the pool is empty.
+PART 7 - A variable number of resources with ExitStack; async version
 
 KEYWORDS: context manager, with, __enter__, __exit__, contextmanager, yield,
-          try finally, transazione, commit rollback, suppress, ExitStack,
+          try finally, transaction, commit rollback, suppress, ExitStack,
           asynccontextmanager, connection pool, queue.Queue
 """
 import asyncio
@@ -27,79 +27,79 @@ import time
 from contextlib import ExitStack, asynccontextmanager, contextmanager, suppress
 
 
-class Connessione:
-    aperte = 0
+class Connection:
+    open_count = 0
 
-    def __init__(self, nome: str = "db") -> None:
-        self.nome = nome
-        Connessione.aperte += 1
-        self.chiusa = False
+    def __init__(self, name: str = "db") -> None:
+        self.name = name
+        Connection.open_count += 1
+        self.closed = False
 
-    def esegui(self, sql: str) -> str:
-        if "ERRORE" in sql:
-            raise ValueError(f"SQL non valido: {sql}")
-        return f"{self.nome}: {sql} ok"
+    def execute(self, sql: str) -> str:
+        if "ERROR" in sql:
+            raise ValueError(f"invalid SQL: {sql}")
+        return f"{self.name}: {sql} ok"
 
     def commit(self) -> None:
-        print(f"   {self.nome} COMMIT")
+        print(f"   {self.name} COMMIT")
 
     def rollback(self) -> None:
-        print(f"   {self.nome} ROLLBACK")
+        print(f"   {self.name} ROLLBACK")
 
     def close(self) -> None:
-        if not self.chiusa:
-            Connessione.aperte -= 1
-            self.chiusa = True
+        if not self.closed:
+            Connection.open_count -= 1
+            self.closed = True
 
 
-# PART 1 - funziona, ma devi ricordartelo ogni volta
-def parte1() -> None:
-    c = Connessione()
+# PART 1 - it works, but you have to remember it every time
+def part1() -> None:
+    c = Connection()
     try:
-        c.esegui("SELECT 1")
+        c.execute("SELECT 1")
     finally:
         c.close()
-    print("PART 1 aperte dopo:", Connessione.aperte)
+    print("PART 1 open afterwards:", Connection.open_count)
 
 
-# PART 2 + 3 - __enter__ restituisce ciò che va in `as`; __exit__ riceve
-# (tipo, eccezione, traceback) oppure (None, None, None) se tutto ok.
-class Transazione:
-    def __init__(self, nome: str = "db") -> None:
-        self.nome = nome
+# PART 2 + 3 - __enter__ returns what goes into `as`; __exit__ receives
+# (type, exception, traceback), or (None, None, None) if everything went well.
+class Transaction:
+    def __init__(self, name: str = "db") -> None:
+        self.name = name
 
-    def __enter__(self) -> Connessione:
-        self.conn = Connessione(self.nome)
+    def __enter__(self) -> Connection:
+        self.conn = Connection(self.name)
         return self.conn
 
-    def __exit__(self, tipo, exc, tb) -> bool:
+    def __exit__(self, exc_type, exc, tb) -> bool:
         try:
-            if tipo is None:
+            if exc_type is None:
                 self.conn.commit()
             else:
-                print(f"   eccezione intercettata: {tipo.__name__}: {exc}")
+                print(f"   exception caught: {exc_type.__name__}: {exc}")
                 self.conn.rollback()
         finally:
             self.conn.close()
-        return False                  # False = l'eccezione PROSEGUE (non la nascondo)
+        return False                  # False = the exception PROPAGATES (not swallowed)
 
 
-def parte2_3() -> None:
-    with Transazione() as c:
-        c.esegui("INSERT 1")
+def part2_3() -> None:
+    with Transaction() as c:
+        c.execute("INSERT 1")
     try:
-        with Transazione() as c:
-            c.esegui("INSERT ERRORE")
+        with Transaction() as c:
+            c.execute("INSERT ERROR")
     except ValueError:
         pass
-    print("PART 2/3 aperte dopo:", Connessione.aperte)
+    print("PART 2/3 open afterwards:", Connection.open_count)
 
 
-# PART 4 - prima di yield = __enter__, dopo = __exit__. Il try/except/finally
-# attorno a yield cattura le eccezioni sollevate nel blocco with.
+# PART 4 - before yield = __enter__, after = __exit__. The try/except/finally
+# around yield catches exceptions raised inside the with block.
 @contextmanager
-def transazione(nome: str = "db"):
-    conn = Connessione(nome)
+def transaction(name: str = "db"):
+    conn = Connection(name)
     try:
         yield conn
         conn.commit()
@@ -110,108 +110,108 @@ def transazione(nome: str = "db"):
         conn.close()
 
 
-def parte4() -> None:
-    with transazione() as c:
-        c.esegui("UPDATE 1")
+def part4() -> None:
+    with transaction() as c:
+        c.execute("UPDATE 1")
     with suppress(ValueError):
-        with transazione() as c:
-            c.esegui("UPDATE ERRORE")
-    print("PART 4 aperte dopo:", Connessione.aperte)
+        with transaction() as c:
+            c.execute("UPDATE ERROR")
+    print("PART 4 open afterwards:", Connection.open_count)
 
 
-# PART 5 - un __exit__ che restituisce True "ingoia" l'eccezione
-class IgnoraErrori:
-    def __init__(self, *tipi) -> None:
-        self.tipi = tipi
+# PART 5 - an __exit__ that returns True "swallows" the exception
+class IgnoreErrors:
+    def __init__(self, *types) -> None:
+        self.types = types
 
     def __enter__(self):
         return self
 
-    def __exit__(self, tipo, exc, tb) -> bool:
-        return tipo is not None and issubclass(tipo, self.tipi)
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return exc_type is not None and issubclass(exc_type, self.types)
 
 
-def parte5() -> None:
-    with IgnoraErrori(KeyError):
-        {}["manca"]
-    with suppress(FileNotFoundError):          # equivalente standard
-        open("/non/esiste")
-    print("PART 5 il programma continua")
+def part5() -> None:
+    with IgnoreErrors(KeyError):
+        {}["missing"]
+    with suppress(FileNotFoundError):          # standard equivalent
+        open("/does/not/exist")
+    print("PART 5 the program carries on")
 
 
-# PART 6 - pool: Queue è thread-safe e bloccante; il context manager
-# garantisce che la connessione torni nel pool anche in caso di errore.
+# PART 6 - pool: Queue is thread-safe and blocking; the context manager
+# guarantees the connection goes back to the pool even on error.
 class Pool:
-    def __init__(self, dimensione: int) -> None:
-        self.coda: queue.Queue[Connessione] = queue.Queue()
-        for i in range(dimensione):
-            self.coda.put(Connessione(f"conn-{i}"))
+    def __init__(self, size: int) -> None:
+        self.q: queue.Queue[Connection] = queue.Queue()
+        for i in range(size):
+            self.q.put(Connection(f"conn-{i}"))
 
     @contextmanager
-    def connessione(self, timeout: float = 1.0):
+    def connection(self, timeout: float = 1.0):
         try:
-            c = self.coda.get(timeout=timeout)
+            c = self.q.get(timeout=timeout)
         except queue.Empty:
-            raise TimeoutError("pool esaurito") from None
+            raise TimeoutError("pool exhausted") from None
         try:
             yield c
         finally:
-            self.coda.put(c)                   # restituisci SEMPRE
+            self.q.put(c)                      # ALWAYS give it back
 
 
-def parte6() -> None:
+def part6() -> None:
     pool = Pool(2)
-    usate: list[str] = []
+    used: list[str] = []
     lock = threading.Lock()
 
-    def lavoro(i: int) -> None:
-        with pool.connessione() as c:
+    def job(i: int) -> None:
+        with pool.connection() as c:
             time.sleep(0.1)
             with lock:
-                usate.append(c.nome)
+                used.append(c.name)
 
-    inizio = time.perf_counter()
-    ts = [threading.Thread(target=lavoro, args=(i,)) for i in range(6)]
+    start = time.perf_counter()
+    ts = [threading.Thread(target=job, args=(i,)) for i in range(6)]
     for t in ts:
         t.start()
     for t in ts:
         t.join()
-    print(f"PART 6 6 lavori con 2 connessioni in {time.perf_counter() - inizio:.2f}s, usate {sorted(set(usate))}")
-    with pool.connessione(), pool.connessione():
+    print(f"PART 6 6 jobs with 2 connections in {time.perf_counter() - start:.2f}s, used {sorted(set(used))}")
+    with pool.connection(), pool.connection():
         try:
-            with pool.connessione(timeout=0.1):
+            with pool.connection(timeout=0.1):
                 pass
         except TimeoutError as e:
-            print("PART 6 terzo prelievo:", e)
+            print("PART 6 third checkout:", e)
 
 
-# PART 7 - ExitStack: apri N risorse decise a runtime, chiuse tutte alla fine
+# PART 7 - ExitStack: open N resources decided at runtime, all closed at the end
 @asynccontextmanager
-async def sessione_async(nome: str):
-    print(f"   apro {nome}")
+async def async_session(name: str):
+    print(f"   open {name}")
     try:
-        yield nome
+        yield name
     finally:
         await asyncio.sleep(0)
-        print(f"   chiudo {nome}")
+        print(f"   close {name}")
 
 
-def parte7() -> None:
+def part7() -> None:
     with ExitStack() as stack:
-        conns = [stack.enter_context(transazione(f"shard-{i}")) for i in range(3)]
-        print("PART 7 aperte insieme:", [c.nome for c in conns])
-    print("PART 7 aperte dopo:", Connessione.aperte - 2)   # le 2 del pool restano aperte
+        conns = [stack.enter_context(transaction(f"shard-{i}")) for i in range(3)]
+        print("PART 7 open together:", [c.name for c in conns])
+    print("PART 7 open afterwards:", Connection.open_count - 2)   # the pool's 2 stay open
 
     async def main():
-        async with sessione_async("http-client") as s:
-            print("   uso", s)
+        async with async_session("http-client") as s:
+            print("   using", s)
     asyncio.run(main())
 
 
 if __name__ == "__main__":
-    parte1()
-    parte2_3()
-    parte4()
-    parte5()
-    parte6()
-    parte7()
+    part1()
+    part2_3()
+    part4()
+    part5()
+    part6()
+    part7()

@@ -1,24 +1,24 @@
 """
-ESERCIZIO 8 - OOP e design pattern: un sistema di notifiche che evolve
+EXERCISE 8 - OOP and design patterns: a notification system that evolves
 ========================================================================
-Devi inviare notifiche agli utenti. Si parte da una funzione con if/elif e
-la si fa evolvere passo passo verso un design estendibile e testabile.
+You need to send notifications to users. Start from a function with if/elif and
+evolve it step by step into an extensible, testable design.
 
-PART 1 - Versione ingenua con if/elif (3')
-    Perché aggiungere "push" richiede di modificare la funzione? (viola Open/Closed)
-PART 2 - Contratto con ABC, poi con Protocol (5')
-PART 3 - Dependency Injection + test con un Fake (5')
-    Il servizio riceve il canale nel costruttore: niente rete nei test.
-PART 4 - Factory + registry da configurazione (5')
-    Aggiungere un canale = registrarlo, senza toccare il resto.
-PART 5 - Adapter: integra una libreria esterna con un'API diversa (5')
-PART 6 - Decorator (pattern): aggiungi retry e log senza modificare i canali (7')
-PART 7 - Strategy: scegli il canale in base alla priorità del messaggio (5')
-PART 8 - dataclass per i dati, classmethod come costruttore alternativo (3')
+PART 1 - Naive version with if/elif
+    Why does adding "push" require changing the function? (breaks Open/Closed)
+PART 2 - A contract with ABC, then with Protocol
+PART 3 - Dependency Injection + testing with a Fake
+    The service receives the channel in its constructor: no network in tests.
+PART 4 - Factory + registry from configuration
+    Adding a channel = registering it, without touching anything else.
+PART 5 - Adapter: integrate an external library with a different API
+PART 6 - Decorator (pattern): add retry and logging without changing the channels
+PART 7 - Strategy: choose the channel from the message priority
+PART 8 - dataclass for the data, classmethod as an alternative constructor
 
 KEYWORDS: OOP, ABC, Protocol, dependency injection, fake, test, factory,
           registry, adapter, decorator pattern, strategy, open closed, SOLID,
-          dataclass, classmethod, composizione vs ereditarietà
+          dataclass, classmethod, composition vs inheritance
 """
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -26,180 +26,180 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 
-# PART 8 (usata ovunque) - dataclass: __init__/__repr__/__eq__ generati
+# PART 8 (used everywhere) - dataclass: __init__/__repr__/__eq__ generated
 @dataclass(frozen=True)
-class Messaggio:
-    destinatario: str
-    testo: str
-    priorita: str = "normale"
-    tag: tuple[str, ...] = field(default_factory=tuple)
+class Message:
+    recipient: str
+    text: str
+    priority: str = "normal"
+    tags: tuple[str, ...] = field(default_factory=tuple)
 
     @classmethod
-    def da_dict(cls, d: dict) -> "Messaggio":        # costruttore alternativo
-        return cls(d["to"], d["text"], d.get("priority", "normale"))
+    def from_dict(cls, d: dict) -> "Message":        # alternative constructor
+        return cls(d["to"], d["text"], d.get("priority", "normal"))
 
 
-# ---- PART 1: if/elif ---------------------------------------------------------
-def invia_v1(canale: str, msg: Messaggio) -> str:
-    if canale == "email":
-        return f"EMAIL a {msg.destinatario}: {msg.testo}"
-    elif canale == "sms":
-        return f"SMS a {msg.destinatario}: {msg.testo[:20]}"
-    raise ValueError(canale)                          # ogni nuovo canale = modifica qui
+# ---- PART 1: if/elif -----------------------------------------------------------
+def send_v1(channel: str, msg: Message) -> str:
+    if channel == "email":
+        return f"EMAIL to {msg.recipient}: {msg.text}"
+    elif channel == "sms":
+        return f"SMS to {msg.recipient}: {msg.text[:20]}"
+    raise ValueError(channel)                         # every new channel = a change here
 
 
-# ---- PART 2: contratto -----------------------------------------------------------
-class CanaleBase(ABC):                                # ABC: ereditarietà esplicita
+# ---- PART 2: contract ----------------------------------------------------------
+class ChannelBase(ABC):                               # ABC: explicit inheritance
     @abstractmethod
-    def invia(self, msg: Messaggio) -> str: ...
+    def send(self, msg: Message) -> str: ...
 
 
-class Email(CanaleBase):
-    def invia(self, msg: Messaggio) -> str:
-        return f"EMAIL a {msg.destinatario}: {msg.testo}"
+class Email(ChannelBase):
+    def send(self, msg: Message) -> str:
+        return f"EMAIL to {msg.recipient}: {msg.text}"
 
 
-class Canale(Protocol):                               # Protocol: basta avere invia()
-    def invia(self, msg: Messaggio) -> str: ...
+class Channel(Protocol):                              # Protocol: having send() is enough
+    def send(self, msg: Message) -> str: ...
 
 
-class Sms:                                            # NON eredita nulla
-    def invia(self, msg: Messaggio) -> str:
-        return f"SMS a {msg.destinatario}: {msg.testo[:20]}"
+class Sms:                                            # inherits from NOTHING
+    def send(self, msg: Message) -> str:
+        return f"SMS to {msg.recipient}: {msg.text[:20]}"
 
 
-# ---- PART 3: DI + Fake -------------------------------------------------------------
-class ServizioNotifiche:
-    def __init__(self, canale: Canale) -> None:       # dipende dal contratto
-        self.canale = canale
+# ---- PART 3: DI + Fake -----------------------------------------------------------
+class NotificationService:
+    def __init__(self, channel: Channel) -> None:     # depends on the contract
+        self.channel = channel
 
-    def benvenuto(self, utente: str) -> str:
-        return self.canale.invia(Messaggio(utente, f"Benvenuto {utente}!"))
+    def welcome(self, user: str) -> str:
+        return self.channel.send(Message(user, f"Welcome {user}!"))
 
 
-class CanaleFake:
+class FakeChannel:
     def __init__(self) -> None:
-        self.inviati: list[Messaggio] = []
+        self.sent: list[Message] = []
 
-    def invia(self, msg: Messaggio) -> str:
-        self.inviati.append(msg)
+    def send(self, msg: Message) -> str:
+        self.sent.append(msg)
         return "fake-ok"
 
 
-def test_benvenuto() -> None:
-    fake = CanaleFake()
-    assert ServizioNotifiche(fake).benvenuto("ann") == "fake-ok"
-    assert fake.inviati[0].testo == "Benvenuto ann!"
+def test_welcome() -> None:
+    fake = FakeChannel()
+    assert NotificationService(fake).welcome("ann") == "fake-ok"
+    assert fake.sent[0].text == "Welcome ann!"
 
 
-# ---- PART 4: Factory + registry ----------------------------------------------------
-REGISTRO: dict[str, Callable[[], Canale]] = {}
+# ---- PART 4: Factory + registry --------------------------------------------------
+REGISTRY: dict[str, Callable[[], Channel]] = {}
 
 
-def registra(nome: str):
+def register(name: str):
     def deco(cls):
-        REGISTRO[nome] = cls
+        REGISTRY[name] = cls
         return cls
     return deco
 
 
-registra("email")(Email)
-registra("sms")(Sms)
+register("email")(Email)
+register("sms")(Sms)
 
 
-@registra("push")                                     # nuovo canale: nessuna modifica altrove
+@register("push")                                     # new channel: no changes anywhere else
 class Push:
-    def invia(self, msg: Messaggio) -> str:
-        return f"PUSH a {msg.destinatario}: {msg.testo}"
+    def send(self, msg: Message) -> str:
+        return f"PUSH to {msg.recipient}: {msg.text}"
 
 
-def crea_canale(nome: str) -> Canale:
-    if nome not in REGISTRO:
-        raise ValueError(f"canale sconosciuto {nome!r}, disponibili: {sorted(REGISTRO)}")
-    return REGISTRO[nome]()
+def create_channel(name: str) -> Channel:
+    if name not in REGISTRY:
+        raise ValueError(f"unknown channel {name!r}, available: {sorted(REGISTRY)}")
+    return REGISTRY[name]()
 
 
-# ---- PART 5: Adapter -----------------------------------------------------------------
-class LibreriaSlackEsterna:                           # API diversa, non modificabile
+# ---- PART 5: Adapter -------------------------------------------------------------
+class ExternalSlackLibrary:                           # different API, can't be changed
     def post_message(self, channel: str, payload: dict) -> dict:
         return {"ok": True, "ts": f"{channel}:{payload['text']}"}
 
 
-@registra("slack")
+@register("slack")
 class SlackAdapter:
-    def __init__(self, client: LibreriaSlackEsterna | None = None) -> None:
-        self.client = client or LibreriaSlackEsterna()
+    def __init__(self, client: ExternalSlackLibrary | None = None) -> None:
+        self.client = client or ExternalSlackLibrary()
 
-    def invia(self, msg: Messaggio) -> str:           # traduce la NOSTRA interfaccia nella loro
-        r = self.client.post_message(f"@{msg.destinatario}", {"text": msg.testo})
+    def send(self, msg: Message) -> str:              # translates OUR interface into theirs
+        r = self.client.post_message(f"@{msg.recipient}", {"text": msg.text})
         return f"SLACK {r['ts']}"
 
 
-# ---- PART 6: Decorator pattern (stessa interfaccia, comportamento in più) -------------
-class ConLog:
-    def __init__(self, interno: Canale) -> None:
-        self.interno = interno
+# ---- PART 6: Decorator pattern (same interface, extra behaviour) -----------------
+class WithLogging:
+    def __init__(self, inner: Channel) -> None:
+        self.inner = inner
 
-    def invia(self, msg: Messaggio) -> str:
-        print(f"   [log] invio a {msg.destinatario} via {type(self.interno).__name__}")
-        return self.interno.invia(msg)
+    def send(self, msg: Message) -> str:
+        print(f"   [log] sending to {msg.recipient} via {type(self.inner).__name__}")
+        return self.inner.send(msg)
 
 
-class ConRetry:
-    def __init__(self, interno: Canale, tentativi: int = 3) -> None:
-        self.interno, self.tentativi = interno, tentativi
+class WithRetry:
+    def __init__(self, inner: Channel, attempts: int = 3) -> None:
+        self.inner, self.attempts = inner, attempts
 
-    def invia(self, msg: Messaggio) -> str:
-        for i in range(self.tentativi):
+    def send(self, msg: Message) -> str:
+        for i in range(self.attempts):
             try:
-                return self.interno.invia(msg)
+                return self.inner.send(msg)
             except ConnectionError:
-                if i == self.tentativi - 1:
+                if i == self.attempts - 1:
                     raise
         raise AssertionError
 
 
-class SmsInstabile:
+class FlakySms:
     def __init__(self) -> None:
         self.n = 0
 
-    def invia(self, msg: Messaggio) -> str:
+    def send(self, msg: Message) -> str:
         self.n += 1
         if self.n < 3:
-            raise ConnectionError("gateway sms giù")
-        return f"SMS (tentativo {self.n}) a {msg.destinatario}"
+            raise ConnectionError("sms gateway down")
+        return f"SMS (attempt {self.n}) to {msg.recipient}"
 
 
-# ---- PART 7: Strategy ------------------------------------------------------------------
-Strategia = Callable[[Messaggio], str]
+# ---- PART 7: Strategy ------------------------------------------------------------
+Strategy = Callable[[Message], str]
 
 
-def per_priorita(msg: Messaggio) -> str:
-    return {"alta": "sms", "normale": "email", "bassa": "push"}[msg.priorita]
+def by_priority(msg: Message) -> str:
+    return {"high": "sms", "normal": "email", "low": "push"}[msg.priority]
 
 
 class Router:
-    def __init__(self, strategia: Strategia) -> None:   # strategia intercambiabile
-        self.strategia = strategia
+    def __init__(self, strategy: Strategy) -> None:   # interchangeable strategy
+        self.strategy = strategy
 
-    def invia(self, msg: Messaggio) -> str:
-        return crea_canale(self.strategia(msg)).invia(msg)
+    def send(self, msg: Message) -> str:
+        return create_channel(self.strategy(msg)).send(msg)
 
 
 if __name__ == "__main__":
-    m = Messaggio("ann", "Il tuo ordine è partito")
-    print("PART 1:", invia_v1("email", m))
+    m = Message("ann", "Your order has shipped")
+    print("PART 1:", send_v1("email", m))
     try:
-        CanaleBase()
+        ChannelBase()
     except TypeError as e:
-        print("PART 2 ABC non istanziabile:", e)
-    print("PART 2 Protocol:", ServizioNotifiche(Sms()).benvenuto("bob"))
-    test_benvenuto()
-    print("PART 3 test con fake: ok")
-    print("PART 4 factory:", [crea_canale(n).invia(m) for n in ("email", "push")])
-    print("PART 5 adapter:", crea_canale("slack").invia(m))
-    print("PART 6 decorator:", ConLog(ConRetry(SmsInstabile())).invia(m))
-    r = Router(per_priorita)
-    for p in ("alta", "normale", "bassa"):
-        print(f"PART 7 strategy [{p}]:", r.invia(Messaggio("ann", "ciao", p)))
-    print("PART 8 da_dict:", Messaggio.da_dict({"to": "zoe", "text": "hey", "priority": "alta"}))
+        print("PART 2 ABC cannot be instantiated:", e)
+    print("PART 2 Protocol:", NotificationService(Sms()).welcome("bob"))
+    test_welcome()
+    print("PART 3 test with a fake: ok")
+    print("PART 4 factory:", [create_channel(n).send(m) for n in ("email", "push")])
+    print("PART 5 adapter:", create_channel("slack").send(m))
+    print("PART 6 decorator:", WithLogging(WithRetry(FlakySms())).send(m))
+    r = Router(by_priority)
+    for p in ("high", "normal", "low"):
+        print(f"PART 7 strategy [{p}]:", r.send(Message("ann", "hello", p)))
+    print("PART 8 from_dict:", Message.from_dict({"to": "zoe", "text": "hey", "priority": "high"}))

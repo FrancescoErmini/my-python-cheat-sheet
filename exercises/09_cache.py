@@ -1,20 +1,20 @@
 """
-ESERCIZIO 9 - Cache: evitare chiamate lente ripetute
-======================================================
-`profilo(user_id)` è lenta (0.2s). Molte richieste chiedono gli stessi utenti.
+EXERCISE 9 - Caching: avoid repeated slow calls
+===============================================
+`profile(user_id)` is slow (0.2s). Many requests ask for the same users.
 
-PART 1 - dict come cache (3')
-PART 2 - functools.lru_cache (3')
-    cache_info(); perché non usarla su metodi o funzioni async?
-PART 3 - LRU fatta a mano con OrderedDict, capacità massima (7')
-PART 4 - TTL: i dati scadono dopo N secondi (5')
-PART 5 - Thread-safe (5')
-    10 thread chiedono lo stesso utente: quante chiamate reali?
-PART 6 - Cache stampede: singleflight con thread (7')
-    Una sola chiamata reale per chiave anche se 10 thread arrivano insieme.
-PART 7 - Singleflight con asyncio (5')
+PART 1 - A dict as a cache
+PART 2 - functools.lru_cache
+    cache_info(); why not use it on methods or async functions?
+PART 3 - A hand-written LRU with OrderedDict and a maximum size
+PART 4 - TTL: entries expire after N seconds
+PART 5 - Thread-safe
+    10 threads ask for the same user: how many real calls?
+PART 6 - Cache stampede: singleflight with threads
+    A single real call per key even when 10 threads arrive together.
+PART 7 - Singleflight with asyncio
 
-KEYWORDS: cache, dict, lru_cache, LRU, OrderedDict, move_to_end, TTL, scadenza,
+KEYWORDS: cache, dict, lru_cache, LRU, OrderedDict, move_to_end, TTL, expiry,
           thread-safe cache, cache stampede, singleflight, Future, asyncio.Task
 """
 import asyncio
@@ -24,115 +24,115 @@ from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import lru_cache
 
-chiamate = 0
-lock_chiamate = threading.Lock()
+calls = 0
+calls_lock = threading.Lock()
 
 
-def profilo(user_id: int) -> dict:
-    global chiamate
-    with lock_chiamate:
-        chiamate += 1
+def profile(user_id: int) -> dict:
+    global calls
+    with calls_lock:
+        calls += 1
     time.sleep(0.2)
-    return {"id": user_id, "nome": f"utente{user_id}"}
+    return {"id": user_id, "name": f"user{user_id}"}
 
 
-RICHIESTE = [1, 2, 1, 3, 1, 2, 4, 1]
+REQUESTS = [1, 2, 1, 3, 1, 2, 4, 1]
 
 
-def misura(nome: str, fn) -> None:
-    global chiamate
-    chiamate = 0
-    inizio = time.perf_counter()
+def measure(name: str, fn) -> None:
+    global calls
+    calls = 0
+    start = time.perf_counter()
     fn()
-    print(f"{nome}: {chiamate} chiamate reali in {time.perf_counter() - inizio:.2f}s")
+    print(f"{name}: {calls} real calls in {time.perf_counter() - start:.2f}s")
 
 
-# PART 1 - semplice; ma cresce all'infinito e i dati non scadono mai
-cache_dict: dict[int, dict] = {}
+# PART 1 - simple; but it grows forever and entries never expire
+dict_cache: dict[int, dict] = {}
 
 
-def profilo_dict(uid: int) -> dict:
-    if uid not in cache_dict:
-        cache_dict[uid] = profilo(uid)
-    return cache_dict[uid]
+def profile_dict(uid: int) -> dict:
+    if uid not in dict_cache:
+        dict_cache[uid] = profile(uid)
+    return dict_cache[uid]
 
 
-# PART 2 - lru_cache: argomenti hashable; su un metodo trattiene `self`;
-# su una funzione async metterebbe in cache la COROUTINE (riusabile una volta sola).
+# PART 2 - lru_cache: hashable arguments; on a method it keeps `self` alive;
+# on an async function it would cache the COROUTINE (usable only once).
 @lru_cache(maxsize=2)
-def profilo_lru(uid: int) -> dict:
-    return profilo(uid)
+def profile_lru(uid: int) -> dict:
+    return profile(uid)
 
 
-# PART 3 - LRU: OrderedDict ricorda l'ordine; move_to_end = "usato ora";
-# popitem(last=False) toglie il meno recente.
+# PART 3 - LRU: OrderedDict remembers order; move_to_end = "just used";
+# popitem(last=False) drops the least recent.
 class LRU:
-    def __init__(self, capacita: int) -> None:
-        self.capacita = capacita
-        self.dati: OrderedDict[int, dict] = OrderedDict()
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.data: OrderedDict[int, dict] = OrderedDict()
 
     def get(self, k):
-        if k not in self.dati:
+        if k not in self.data:
             return None
-        self.dati.move_to_end(k)
-        return self.dati[k]
+        self.data.move_to_end(k)
+        return self.data[k]
 
     def put(self, k, v) -> None:
-        self.dati[k] = v
-        self.dati.move_to_end(k)
-        if len(self.dati) > self.capacita:
-            self.dati.popitem(last=False)
+        self.data[k] = v
+        self.data.move_to_end(k)
+        if len(self.data) > self.capacity:
+            self.data.popitem(last=False)
 
 
 # PART 4 + 5 - TTL + LRU + lock
-class CacheTTL:
-    def __init__(self, capacita: int, ttl: float) -> None:
-        self.capacita, self.ttl = capacita, ttl
-        self.dati: OrderedDict[int, tuple[float, dict]] = OrderedDict()
+class TTLCache:
+    def __init__(self, capacity: int, ttl: float) -> None:
+        self.capacity, self.ttl = capacity, ttl
+        self.data: OrderedDict[int, tuple[float, dict]] = OrderedDict()
         self.lock = threading.Lock()
 
     def get(self, k):
         with self.lock:
-            voce = self.dati.get(k)
-            if voce is None:
+            entry = self.data.get(k)
+            if entry is None:
                 return None
-            scadenza, v = voce
-            if time.monotonic() > scadenza:       # scaduto: lo tolgo
-                del self.dati[k]
+            expires, v = entry
+            if time.monotonic() > expires:        # expired: drop it
+                del self.data[k]
                 return None
-            self.dati.move_to_end(k)
+            self.data.move_to_end(k)
             return v
 
     def put(self, k, v) -> None:
         with self.lock:
-            self.dati[k] = (time.monotonic() + self.ttl, v)
-            self.dati.move_to_end(k)
-            while len(self.dati) > self.capacita:
-                self.dati.popitem(last=False)
+            self.data[k] = (time.monotonic() + self.ttl, v)
+            self.data.move_to_end(k)
+            while len(self.data) > self.capacity:
+                self.data.popitem(last=False)
 
 
-def con_cache(cache: CacheTTL, uid: int) -> dict:
+def cached(cache: TTLCache, uid: int) -> dict:
     v = cache.get(uid)
-    if v is None:                     # NB: due thread possono arrivare qui insieme
-        v = profilo(uid)              # -> chiamate doppie (cache stampede)
+    if v is None:                     # note: two threads can get here together
+        v = profile(uid)              # -> duplicate calls (cache stampede)
         cache.put(uid, v)
     return v
 
 
-# PART 6 - singleflight: il primo thread per una chiave fa la chiamata,
-# gli altri aspettano lo stesso Future.
+# PART 6 - singleflight: the first thread for a key makes the call,
+# the others wait on the same Future.
 class SingleFlight:
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.in_volo: dict[int, Future] = {}
+        self.in_flight: dict[int, Future] = {}
 
-    def esegui(self, k, fn):
+    def run(self, k, fn):
         with self.lock:
-            fut = self.in_volo.get(k)
+            fut = self.in_flight.get(k)
             leader = fut is None
             if leader:
                 fut = Future()
-                self.in_volo[k] = fut
+                self.in_flight[k] = fut
         if leader:
             try:
                 fut.set_result(fn())
@@ -140,56 +140,56 @@ class SingleFlight:
                 fut.set_exception(e)
             finally:
                 with self.lock:
-                    del self.in_volo[k]
+                    del self.in_flight[k]
         return fut.result()
 
 
-# PART 7 - asyncio: basta un dict chiave -> Task (nessun await tra controllo e inserimento)
-async def profilo_async(uid: int) -> dict:
-    global chiamate
-    chiamate += 1
+# PART 7 - asyncio: a dict key -> Task is enough (no await between check and insert)
+async def profile_async(uid: int) -> dict:
+    global calls
+    calls += 1
     await asyncio.sleep(0.2)
     return {"id": uid}
 
 
-in_volo_async: dict[int, asyncio.Task] = {}
+in_flight_async: dict[int, asyncio.Task] = {}
 
 
-async def profilo_singleflight(uid: int) -> dict:
-    if uid not in in_volo_async:
-        task = asyncio.create_task(profilo_async(uid))
-        in_volo_async[uid] = task
-        task.add_done_callback(lambda _: in_volo_async.pop(uid, None))
-    return await in_volo_async[uid]
+async def profile_singleflight(uid: int) -> dict:
+    if uid not in in_flight_async:
+        task = asyncio.create_task(profile_async(uid))
+        in_flight_async[uid] = task
+        task.add_done_callback(lambda _: in_flight_async.pop(uid, None))
+    return await in_flight_async[uid]
 
 
 if __name__ == "__main__":
-    misura("PART 1 dict     ", lambda: [profilo_dict(u) for u in RICHIESTE])
-    misura("PART 2 lru(2)   ", lambda: [profilo_lru(u) for u in RICHIESTE])
-    print("   ", profilo_lru.cache_info())
+    measure("PART 1 dict     ", lambda: [profile_dict(u) for u in REQUESTS])
+    measure("PART 2 lru(2)   ", lambda: [profile_lru(u) for u in REQUESTS])
+    print("   ", profile_lru.cache_info())
 
     lru = LRU(2)
     lru.put(1, "a"); lru.put(2, "b"); lru.get(1); lru.put(3, "c")
-    print("PART 3 LRU dopo put(3): chiavi", list(lru.dati), "(2 rimossa: meno recente)")
+    print("PART 3 LRU after put(3): keys", list(lru.data), "(2 evicted: least recent)")
 
-    c = CacheTTL(capacita=10, ttl=0.3)
-    misura("PART 4 TTL prima ", lambda: [con_cache(c, u) for u in (1, 1, 2)])
+    c = TTLCache(capacity=10, ttl=0.3)
+    measure("PART 4 TTL fresh  ", lambda: [cached(c, u) for u in (1, 1, 2)])
     time.sleep(0.35)
-    misura("PART 4 TTL scaduta", lambda: [con_cache(c, u) for u in (1, 2)])
+    measure("PART 4 TTL expired", lambda: [cached(c, u) for u in (1, 2)])
 
-    c = CacheTTL(capacita=10, ttl=10)
+    c = TTLCache(capacity=10, ttl=10)
     with ThreadPoolExecutor(10) as pool:
-        misura("PART 5 10 thread, solo cache (stampede)", lambda: list(pool.map(lambda _: con_cache(c, 7), range(10))))
-        sf, c2 = SingleFlight(), CacheTTL(10, 10)
+        measure("PART 5 10 threads, cache only (stampede)", lambda: list(pool.map(lambda _: cached(c, 7), range(10))))
+        sf, c2 = SingleFlight(), TTLCache(10, 10)
 
-        def con_singleflight(uid: int) -> dict:
+        def with_singleflight(uid: int) -> dict:
             v = c2.get(uid)
             if v is None:
-                v = sf.esegui(uid, lambda: profilo(uid))
+                v = sf.run(uid, lambda: profile(uid))
                 c2.put(uid, v)
             return v
-        misura("PART 6 10 thread + singleflight     ", lambda: list(pool.map(lambda _: con_singleflight(7), range(10))))
+        measure("PART 6 10 threads + singleflight       ", lambda: list(pool.map(lambda _: with_singleflight(7), range(10))))
 
     async def main():
-        await asyncio.gather(*(profilo_singleflight(9) for _ in range(10)))
-    misura("PART 7 asyncio singleflight         ", lambda: asyncio.run(main()))
+        await asyncio.gather(*(profile_singleflight(9) for _ in range(10)))
+    measure("PART 7 asyncio singleflight           ", lambda: asyncio.run(main()))

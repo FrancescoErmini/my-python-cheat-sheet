@@ -1,29 +1,29 @@
 """
-ESERCIZIO 1 - Threading: scaricare tanti id con una funzione lenta
-====================================================================
-Hai una funzione lenta, `scarica(id)`, che simula una chiamata di rete:
-impiega ~0.2 secondi e restituisce una stringa. Alcuni id falliscono sempre.
-Devi scaricare tutti gli id in IDS. Stampa i tempi di ogni parte.
+EXERCISE 1 - Threading: download many ids with a slow function
+==============================================================
+You have a slow function, `download(id)`, that simulates a network call:
+it takes ~0.2 seconds and returns a string. Some ids always fail.
+Download every id in IDS. Print the timing of each part.
 
-PART 1 - In serie (3')
-    Scarica tutti gli id uno dopo l'altro. Misura il tempo.
-    Gli errori non devono fermare il programma.
-PART 2 - Pool con map (5')
-    Stessa cosa con un ThreadPoolExecutor da 5 thread, usando map.
-    Cosa succede con gli id che falliscono?
-PART 3 - Pool con submit + as_completed (7')
-    Gestisci i risultati man mano che arrivano.
-    Alla fine: risultati riusciti e id falliti, separati.
-PART 4 - Contatore condiviso (5')
-    Thread che incrementano un contatore globale di chiamate riuscite.
-    Prima senza protezione, poi corretto.
-PART 5 - Producer / consumer (10')
-    Un thread mette gli id in una coda. 3 worker li prendono e li scaricano.
-    Quando gli id finiscono, i worker si fermano da soli.
-    Il main aspetta tutti e stampa i risultati.
+PART 1 - Serial
+    Download the ids one after another. Measure the time.
+    Errors must not stop the program.
+PART 2 - Pool with map
+    Same thing with a 5-thread ThreadPoolExecutor, using map.
+    What happens with the ids that fail?
+PART 3 - Pool with submit + as_completed
+    Handle results as they arrive.
+    At the end: successful results and failed ids, kept apart.
+PART 4 - Shared counter
+    Threads increment a global counter of successful calls.
+    First without protection, then fixed.
+PART 5 - Producer / consumer
+    One thread puts ids on a queue. 3 workers take them and download them.
+    When the ids run out, the workers stop on their own.
+    Main waits for everyone and prints the results.
 BONUS
-    PART 6 - timeout per singolo id con future.result(timeout=...)
-    PART 7 - retry dentro il worker per errori temporanei
+    PART 6 - per-id timeout with future.result(timeout=...)
+    PART 7 - retry inside the worker for transient errors
 
 KEYWORDS: ThreadPoolExecutor, map, submit, as_completed, Lock, race condition,
           queue.Queue, sentinel, poison pill, task_done, join, producer consumer
@@ -34,276 +34,276 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 IDS = list(range(1, 16))
-FALLISCONO = {4, 9, 13}          # questi id falliscono SEMPRE
+FAILING = {4, 9, 13}             # these ids ALWAYS fail
 
 
-def scarica(id: int) -> str:
-    time.sleep(0.2)              # simula la rete (rilascia il GIL -> i thread aiutano)
-    if id in FALLISCONO:
-        raise ConnectionError(f"id {id} non disponibile")
-    return f"dati-{id}"
+def download(id: int) -> str:
+    time.sleep(0.2)              # simulates the network (releases the GIL -> threads help)
+    if id in FAILING:
+        raise ConnectionError(f"id {id} unavailable")
+    return f"data-{id}"
 
 
 # =============================================================================
-# PART 1 - In serie
-# Idea: un semplice for. try/except DENTRO il ciclo, così un errore salta
-# solo quell'id e non ferma il programma. Tempo atteso: 15 x 0.2 = ~3s.
+# PART 1 - Serial
+# Idea: a plain for loop. try/except INSIDE the loop, so an error skips only
+# that id and doesn't stop the program. Expected time: 15 x 0.2 = ~3s.
 # =============================================================================
-def parte1() -> None:
-    inizio = time.perf_counter()
-    ok, falliti = {}, []
+def part1() -> None:
+    start = time.perf_counter()
+    ok, failed = {}, []
     for id in IDS:
         try:
-            ok[id] = scarica(id)
+            ok[id] = download(id)
         except ConnectionError as e:
-            falliti.append(id)
-            print(f"   errore: {e}")
-    print(f"PART 1 serie: {len(ok)} ok, falliti {falliti} in {time.perf_counter() - inizio:.2f}s")
+            failed.append(id)
+            print(f"   error: {e}")
+    print(f"PART 1 serial: {len(ok)} ok, failed {failed} in {time.perf_counter() - start:.2f}s")
 
 
 # =============================================================================
 # PART 2 - ThreadPoolExecutor.map
-# Cosa cambia: 5 thread lavorano in parallelo -> ~3s / 5 = ~0.6s.
-# WATCH OUT:  map restituisce i risultati IN ORDINE e, se una chiamata solleva
-# un'eccezione, l'eccezione viene rilanciata quando ITERI su quel risultato:
-# il ciclo si interrompe e perdi tutti i risultati successivi.
-# Soluzione 2b: avvolgere la funzione in un "wrapper" che non solleva mai.
+# What changes: 5 threads work in parallel -> ~3s / 5 = ~0.6s.
+# Watch out: map returns results IN ORDER and, if a call raises, the exception
+# is re-raised when you ITERATE to that result: the loop stops and you lose
+# every later result.
+# Fix 2b: wrap the function in a "wrapper" that never raises.
 # =============================================================================
-def scarica_sicuro(id: int) -> tuple[int, str | None, str | None]:
+def safe_download(id: int) -> tuple[int, str | None, str | None]:
     try:
-        return id, scarica(id), None
+        return id, download(id), None
     except Exception as e:
         return id, None, str(e)
 
 
-def parte2() -> None:
-    inizio = time.perf_counter()
-    risultati = []
+def part2() -> None:
+    start = time.perf_counter()
+    results = []
     try:
         with ThreadPoolExecutor(max_workers=5) as pool:
-            for r in pool.map(scarica, IDS):          # ordine = ordine di IDS
-                risultati.append(r)
+            for r in pool.map(download, IDS):         # order = order of IDS
+                results.append(r)
     except ConnectionError as e:
-        print(f"   2a: map si ferma al primo errore ({e}); raccolti solo {len(risultati)} risultati")
-    print(f"PART 2a map 'nudo': {time.perf_counter() - inizio:.2f}s")
+        print(f"   2a: map stops at the first error ({e}); only {len(results)} results collected")
+    print(f"PART 2a bare map: {time.perf_counter() - start:.2f}s")
 
-    inizio = time.perf_counter()
+    start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=5) as pool:
-        tutti = list(pool.map(scarica_sicuro, IDS))
-    ok = {id: dati for id, dati, err in tutti if err is None}
-    falliti = [id for id, dati, err in tutti if err is not None]
-    print(f"PART 2b map + wrapper: {len(ok)} ok, falliti {falliti} in {time.perf_counter() - inizio:.2f}s")
+        everything = list(pool.map(safe_download, IDS))
+    ok = {id: data for id, data, err in everything if err is None}
+    failed = [id for id, data, err in everything if err is not None]
+    print(f"PART 2b map + wrapper: {len(ok)} ok, failed {failed} in {time.perf_counter() - start:.2f}s")
 
 
 # =============================================================================
 # PART 3 - submit + as_completed
-# Cosa cambia: submit restituisce un Future per ogni id; as_completed li
-# restituisce nell'ordine in cui FINISCONO (non in ordine di id).
-# Mappa future -> id per sapere chi è fallito. future.result() rilancia
-# l'eccezione del thread: la catturiamo per ogni future separatamente.
+# What changes: submit returns a Future per id; as_completed yields them in
+# the order they FINISH (not in id order).
+# A future -> id map tells you which one failed. future.result() re-raises
+# the thread's exception: we catch it for each future separately.
 # =============================================================================
-def parte3() -> tuple[dict[int, str], list[int]]:
-    inizio = time.perf_counter()
+def part3() -> tuple[dict[int, str], list[int]]:
+    start = time.perf_counter()
     ok: dict[int, str] = {}
-    falliti: list[int] = []
+    failed: list[int] = []
     with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = {pool.submit(scarica, id): id for id in IDS}
+        futures = {pool.submit(download, id): id for id in IDS}
         for fut in as_completed(futures):
             id = futures[fut]
             try:
                 ok[id] = fut.result()
-                print(f"   arrivato id {id}")
+                print(f"   arrived id {id}")
             except ConnectionError:
-                falliti.append(id)
-    print(f"PART 3 as_completed: {len(ok)} ok, falliti {sorted(falliti)} in {time.perf_counter() - inizio:.2f}s")
-    return ok, falliti
+                failed.append(id)
+    print(f"PART 3 as_completed: {len(ok)} ok, failed {sorted(failed)} in {time.perf_counter() - start:.2f}s")
+    return ok, failed
 
 
 # =============================================================================
-# PART 4 - Contatore condiviso
-# 4a SENZA protezione: `contatore += 1` NON è atomico (leggi, somma, scrivi).
-#    Due thread leggono lo stesso valore -> un incremento si perde.
-#    Per rendere visibile il bug forziamo un cambio di thread tra lettura e scrittura.
-# 4b CON Lock: `with lock:` rende la sezione critica atomica.
+# PART 4 - Shared counter
+# 4a WITHOUT protection: `counter += 1` is NOT atomic (read, add, write).
+#    Two threads read the same value -> one increment is lost.
+#    To make the bug visible we force a thread switch between read and write.
+# 4b WITH a Lock: `with lock:` makes the critical section atomic.
 # =============================================================================
-contatore = 0
+counter = 0
 lock = threading.Lock()
 
 
-def worker_non_sicuro(ids: list[int]) -> None:
-    global contatore
+def unsafe_worker(ids: list[int]) -> None:
+    global counter
     for id in ids:
         try:
-            scarica(id)
+            download(id)
         except ConnectionError:
             continue
-        valore = contatore           # leggi
-        time.sleep(0.001)            # cambio di thread "sfortunato"
-        contatore = valore + 1       # scrivi -> sovrascrive l'incremento di un altro
+        value = counter              # read
+        time.sleep(0.001)            # "unlucky" thread switch
+        counter = value + 1          # write -> overwrites another thread's increment
 
 
-def worker_sicuro(ids: list[int]) -> None:
-    global contatore
+def safe_worker(ids: list[int]) -> None:
+    global counter
     for id in ids:
         try:
-            scarica(id)
+            download(id)
         except ConnectionError:
             continue
-        with lock:                   # solo un thread alla volta qui dentro
-            contatore += 1           # sezione critica: tienila CORTA (niente rete qui)
+        with lock:                   # only one thread at a time in here
+            counter += 1             # critical section: keep it SHORT (no network here)
 
 
-def esegui_thread(target, n_thread: int = 5) -> None:
-    # ogni thread riceve una fetta degli id: IDS[0::5], IDS[1::5], ...
-    threads = [threading.Thread(target=target, args=(IDS[i::n_thread],)) for i in range(n_thread)]
+def run_threads(target, n_threads: int = 5) -> None:
+    # each thread gets a slice of the ids: IDS[0::5], IDS[1::5], ...
+    threads = [threading.Thread(target=target, args=(IDS[i::n_threads],)) for i in range(n_threads)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
 
 
-def parte4() -> None:
-    global contatore
-    attesi = len(IDS) - len(FALLISCONO)
-    contatore = 0
-    inizio = time.perf_counter()
-    esegui_thread(worker_non_sicuro)
-    print(f"PART 4a senza lock: contatore={contatore} (attesi {attesi}) in {time.perf_counter() - inizio:.2f}s")
-    contatore = 0
-    inizio = time.perf_counter()
-    esegui_thread(worker_sicuro)
-    print(f"PART 4b con lock:   contatore={contatore} (attesi {attesi}) in {time.perf_counter() - inizio:.2f}s")
+def part4() -> None:
+    global counter
+    expected = len(IDS) - len(FAILING)
+    counter = 0
+    start = time.perf_counter()
+    run_threads(unsafe_worker)
+    print(f"PART 4a no lock:   counter={counter} (expected {expected}) in {time.perf_counter() - start:.2f}s")
+    counter = 0
+    start = time.perf_counter()
+    run_threads(safe_worker)
+    print(f"PART 4b with lock: counter={counter} (expected {expected}) in {time.perf_counter() - start:.2f}s")
 
 
 # =============================================================================
-# PART 5 - Producer / consumer con queue.Queue
-# - queue.Queue è già thread-safe: niente lock per la coda.
-# - maxsize limita la coda (backpressure): il producer si blocca se è piena.
-# - Come si fermano i worker "da soli"? Il producer, finiti gli id, mette
-#   UN SENTINEL (None) PER OGNI WORKER. Chi riceve None esce dal ciclo.
-# - I risultati vanno in strutture protette da lock (o in un'altra Queue).
-# - Il main fa join() su producer e worker, poi stampa.
+# PART 5 - Producer / consumer with queue.Queue
+# - queue.Queue is already thread-safe: no lock needed for the queue.
+# - maxsize bounds the queue (backpressure): the producer blocks when it's full.
+# - How do workers stop "on their own"? Once the ids run out, the producer puts
+#   ONE SENTINEL (None) PER WORKER. Whoever receives None leaves the loop.
+# - Results go into lock-protected structures (or another Queue).
+# - Main joins the producer and the workers, then prints.
 # =============================================================================
-N_WORKER = 3
+N_WORKERS = 3
 
 
-def parte5() -> None:
-    inizio = time.perf_counter()
-    coda: queue.Queue[int | None] = queue.Queue(maxsize=5)
+def part5() -> None:
+    start = time.perf_counter()
+    q: queue.Queue[int | None] = queue.Queue(maxsize=5)
     ok: dict[int, str] = {}
-    falliti: list[int] = []
-    lock_risultati = threading.Lock()
+    failed: list[int] = []
+    results_lock = threading.Lock()
 
     def producer() -> None:
         for id in IDS:
-            coda.put(id)                     # si blocca se la coda è piena
-        for _ in range(N_WORKER):
-            coda.put(None)                   # un sentinel per worker
+            q.put(id)                        # blocks if the queue is full
+        for _ in range(N_WORKERS):
+            q.put(None)                      # one sentinel per worker
 
-    def worker(nome: str) -> None:
+    def worker(name: str) -> None:
         while True:
-            id = coda.get()
-            if id is None:                   # sentinel -> fine lavoro
-                print(f"   {nome} si ferma")
+            id = q.get()
+            if id is None:                   # sentinel -> done
+                print(f"   {name} stops")
                 return
             try:
-                dati = scarica(id)
-                with lock_risultati:
-                    ok[id] = dati
+                data = download(id)
+                with results_lock:
+                    ok[id] = data
             except ConnectionError:
-                with lock_risultati:
-                    falliti.append(id)
+                with results_lock:
+                    failed.append(id)
 
     threads = [threading.Thread(target=producer)]
-    threads += [threading.Thread(target=worker, args=(f"worker-{i}",)) for i in range(N_WORKER)]
+    threads += [threading.Thread(target=worker, args=(f"worker-{i}",)) for i in range(N_WORKERS)]
     for t in threads:
         t.start()
     for t in threads:
-        t.join()                             # il main aspetta tutti
-    print(f"PART 5 producer/consumer: {len(ok)} ok, falliti {sorted(falliti)} in {time.perf_counter() - inizio:.2f}s")
-    # Variante: invece del sentinel, i worker usano coda.task_done() e il main
-    # chiama coda.join(); poi serve comunque un modo per far uscire i worker
-    # (sentinel, oppure threading.Event + get(timeout=...)).
+        t.join()                             # main waits for everyone
+    print(f"PART 5 producer/consumer: {len(ok)} ok, failed {sorted(failed)} in {time.perf_counter() - start:.2f}s")
+    # Variant: instead of sentinels, workers call q.task_done() and main calls
+    # q.join(); you still need a way to make the workers exit
+    # (sentinel, or threading.Event + get(timeout=...)).
 
 
 # =============================================================================
-# BONUS PART 6 - Timeout per singolo id
-# fut.result(timeout=...) smette di ASPETTARE dopo N secondi, ma il thread
-# continua a girare (i thread non si possono uccidere). Utile per non bloccarsi.
+# BONUS PART 6 - Per-id timeout
+# fut.result(timeout=...) stops WAITING after N seconds, but the thread keeps
+# running (threads can't be killed). Useful so you don't block forever.
 # =============================================================================
-def scarica_a_volte_lento(id: int) -> str:
+def sometimes_slow_download(id: int) -> str:
     time.sleep(1.0 if id == 7 else 0.2)
-    return f"dati-{id}"
+    return f"data-{id}"
 
 
-def parte6() -> None:
-    inizio = time.perf_counter()
-    lenti = []
+def part6() -> None:
+    start = time.perf_counter()
+    too_slow = []
     with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = {id: pool.submit(scarica_a_volte_lento, id) for id in IDS}
+        futures = {id: pool.submit(sometimes_slow_download, id) for id in IDS}
         for id, fut in futures.items():
             try:
                 fut.result(timeout=0.5)
             except TimeoutError:             # concurrent.futures.TimeoutError == TimeoutError (3.11+)
-                lenti.append(id)
-    # nota: il `with` aspetta comunque la fine di tutti i thread all'uscita
-    print(f"PART 6 timeout: troppo lenti {lenti} in {time.perf_counter() - inizio:.2f}s")
+                too_slow.append(id)
+    # note: leaving the `with` still waits for every thread to finish
+    print(f"PART 6 timeout: too slow {too_slow} in {time.perf_counter() - start:.2f}s")
 
 
 # =============================================================================
-# BONUS PART 7 - Retry dentro il worker
-# Riprova solo gli errori temporanei, con backoff esponenziale e un massimo
-# di tentativi. Qui alcuni id falliscono la prima volta e poi funzionano.
+# BONUS PART 7 - Retry inside the worker
+# Retry only transient errors, with exponential backoff and a maximum number
+# of attempts. Here some ids fail the first time and then succeed.
 # =============================================================================
-tentativi: dict[int, int] = {}
-lock_tentativi = threading.Lock()
+attempts: dict[int, int] = {}
+attempts_lock = threading.Lock()
 
 
-def scarica_instabile(id: int) -> str:
-    with lock_tentativi:
-        tentativi[id] = tentativi.get(id, 0) + 1
-        n = tentativi[id]
+def flaky_download(id: int) -> str:
+    with attempts_lock:
+        attempts[id] = attempts.get(id, 0) + 1
+        n = attempts[id]
     time.sleep(0.05)
-    if id % 3 == 0 and n == 1:               # fallisce solo al primo tentativo
-        raise TimeoutError(f"id {id} timeout temporaneo")
-    if id in FALLISCONO:
-        raise ConnectionError(f"id {id} non disponibile")
-    return f"dati-{id}"
+    if id % 3 == 0 and n == 1:               # fails only on the first attempt
+        raise TimeoutError(f"id {id} transient timeout")
+    if id in FAILING:
+        raise ConnectionError(f"id {id} unavailable")
+    return f"data-{id}"
 
 
-def con_retry(id: int, max_tentativi: int = 3) -> str:
-    for i in range(max_tentativi):
+def with_retry(id: int, max_attempts: int = 3) -> str:
+    for i in range(max_attempts):
         try:
-            return scarica_instabile(id)
-        except TimeoutError:                 # temporaneo -> riprovo
+            return flaky_download(id)
+        except TimeoutError:                 # transient -> retry
             time.sleep(0.05 * 2 ** i)
-        # ConnectionError (permanente) NON viene catturato -> esce subito
-    raise TimeoutError(f"id {id}: esauriti i tentativi")
+        # ConnectionError (permanent) is NOT caught -> it escapes immediately
+    raise TimeoutError(f"id {id}: out of attempts")
 
 
-def parte7() -> None:
-    inizio = time.perf_counter()
-    ok, falliti = {}, []
+def part7() -> None:
+    start = time.perf_counter()
+    ok, failed = {}, []
     with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = {pool.submit(con_retry, id): id for id in IDS}
+        futures = {pool.submit(with_retry, id): id for id in IDS}
         for fut in as_completed(futures):
             try:
                 ok[futures[fut]] = fut.result()
             except (ConnectionError, TimeoutError):
-                falliti.append(futures[fut])
-    ripresi = sorted(i for i, n in tentativi.items() if n > 1 and i in ok)
-    print(f"PART 7 retry: {len(ok)} ok (ripresi al 2° tentativo: {ripresi}), falliti {sorted(falliti)} "
-          f"in {time.perf_counter() - inizio:.2f}s")
+                failed.append(futures[fut])
+    recovered = sorted(i for i, n in attempts.items() if n > 1 and i in ok)
+    print(f"PART 7 retry: {len(ok)} ok (recovered on attempt 2: {recovered}), failed {sorted(failed)} "
+          f"in {time.perf_counter() - start:.2f}s")
 
 
 # =============================================================================
-# IL TUO CODICE (soluzione): esegue tutte le parti e stampa i tempi
+# SOLUTION: runs every part and prints the timings
 # =============================================================================
 if __name__ == "__main__":
-    parte1()
-    parte2()
-    parte3()
-    parte4()
-    parte5()
-    parte6()
-    parte7()
+    part1()
+    part2()
+    part3()
+    part4()
+    part5()
+    part6()
+    part7()
