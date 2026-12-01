@@ -1,86 +1,86 @@
-# OOP: il caso base
+# OOP: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_oop.py`](00_recipes_oop.py).
+Start here. Once this is clear, move on to [`00_recipes_oop.py`](00_recipes_oop.py).
 
-## 1. L'idea: lo stampo dei biscotti
+## 1. The idea: the cookie cutter
 
-- La **classe** è lo **stampo**: descrive la forma, ma non è un biscotto.
-- Ogni **istanza** è un **biscotto** fatto con lo stampo: tutti hanno la stessa forma, ma ognuno ha la sua decorazione (i suoi dati).
-- `__init__` è il momento in cui premi lo stampo: decidi la decorazione di quel biscotto.
-- `self` è "**questo** biscotto": dentro un metodo, il biscotto su cui stai lavorando.
-- I **metodi** sono le cose che un biscotto sa fare.
+- The **class** is the **cookie cutter**: it describes the shape, but it is not a cookie.
+- Each **instance** is a **cookie** made with the cutter: they all have the same shape, but each has its own decoration (its own data).
+- `__init__` is the moment you press the cutter: you decide that cookie's decoration.
+- `self` is "**this** cookie": inside a method, the cookie you are working on.
+- **Methods** are the things a cookie can do.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-class Conto:                       # lo stampo
-    def __init__(self, nome):      # costruttore: chiamato quando crei un oggetto
-        self.nome = nome           # attributo dell'istanza
-    def saluta(self):              # metodo: riceve sempre self per primo
-        return f"ciao {self.nome}"
+class Account:                     # the cutter
+    def __init__(self, name):      # constructor: called when you create an object
+        self.name = name           # instance attribute
+    def greet(self):               # method: always receives self first
+        return f"hi {self.name}"
 
-c = Conto("ann")                   # crea un'istanza (un biscotto)
-c.saluta()                         # chiama un metodo
+a = Account("ann")                 # create an instance (a cookie)
+a.greet()                          # call a method
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 from dataclasses import dataclass, field
 
 
-# ---- MODO 1: classe "classica" con comportamento e regole
-class Conto:
-    tasso = 0.02                          # attributo di CLASSE: uguale per tutti i conti
+# ---- OPTION 1: a "classic" class with behaviour and rules
+class Account:
+    rate = 0.02                           # CLASS attribute: the same for every account
 
-    def __init__(self, titolare: str, saldo: float = 0):
-        self.titolare = titolare          # attributi di ISTANZA: diversi per ogni conto
-        self.saldo = saldo
+    def __init__(self, owner: str, balance: float = 0):
+        self.owner = owner                # INSTANCE attributes: different for each account
+        self.balance = balance
 
-    def deposita(self, importo: float) -> None:
-        if importo <= 0:
-            raise ValueError("importo non valido")
-        self.saldo += importo             # modifica QUESTO conto
+    def deposit(self, amount: float) -> None:
+        if amount <= 0:
+            raise ValueError("invalid amount")
+        self.balance += amount            # changes THIS account
 
-    def __repr__(self) -> str:            # come appare quando lo stampi
-        return f"Conto({self.titolare}, {self.saldo})"
+    def __repr__(self) -> str:            # how it looks when printed
+        return f"Account({self.owner}, {self.balance})"
 
 
-# ---- MODO 2: dataclass quando la classe serve soprattutto a contenere dati
+# ---- OPTION 2: a dataclass when the class mostly holds data
 @dataclass
-class Ordine:
+class Order:
     id: int
-    cliente: str
-    articoli: list[str] = field(default_factory=list)   # MAI "= []"
+    customer: str
+    items: list[str] = field(default_factory=list)   # NEVER "= []"
 
-    def totale_articoli(self) -> int:
-        return len(self.articoli)
+    def item_count(self) -> int:
+        return len(self.items)
 
 
-# ---- USO
-a = Conto("ann", 100)
-b = Conto("bob")
-a.deposita(50)
-print(a, b)                     # Conto(ann, 150) Conto(bob, 0)
-print(a.tasso, b.tasso)         # 0.02 0.02 (condiviso)
+# ---- USE
+a = Account("ann", 100)
+b = Account("bob")
+a.deposit(50)
+print(a, b)                     # Account(ann, 150) Account(bob, 0)
+print(a.rate, b.rate)           # 0.02 0.02 (shared)
 
-o = Ordine(1, "ann")
-o.articoli.append("pizza")
-print(o, o.totale_articoli())   # Ordine(id=1, cliente='ann', articoli=['pizza']) 1
+o = Order(1, "ann")
+o.items.append("pizza")
+print(o, o.item_count())        # Order(id=1, customer='ann', items=['pizza']) 1
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `Conto("ann", 100)` crea un oggetto vuoto e chiama `__init__(oggetto, "ann", 100)`: `self` è quell'oggetto.
-2. `__init__` salva `titolare` e `saldo` **dentro** quell'oggetto.
-3. `a.deposita(50)` è in realtà `Conto.deposita(a, 50)`: per questo il metodo riceve `self`.
-4. `tasso` è definito sulla classe: tutte le istanze lo leggono dallo stesso posto.
-5. `@dataclass` scrive per te `__init__`, `__repr__` e `__eq__` a partire dai campi.
+1. `Account("ann", 100)` creates an empty object and calls `__init__(obj, "ann", 100)`: `self` is that object.
+2. `__init__` stores `owner` and `balance` **inside** that object.
+3. `a.deposit(50)` is really `Account.deposit(a, 50)`: that's why the method receives `self`.
+4. `rate` is defined on the class: every instance reads it from the same place.
+5. `@dataclass` writes `__init__`, `__repr__` and `__eq__` for you from the fields.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Cos'è `self` e perché devo scriverlo?"** È l'istanza su cui stai lavorando. Python lo passa in automatico quando scrivi `a.deposita(50)`; nella definizione devi dichiararlo come primo parametro.
+**"What is `self` and why do I have to write it?"** It is the instance you are working on. Python passes it automatically when you write `a.deposit(50)`; in the definition you declare it as the first parameter.
 
-**"Attributo di classe o di istanza?"** Di istanza (`self.x` in `__init__`) per i dati di ogni oggetto. Di classe (scritto direttamente nella classe) per costanti condivise. Attento: una lista come attributo di classe è **condivisa** da tutti gli oggetti.
+**"Class attribute or instance attribute?"** Instance (`self.x` in `__init__`) for each object's data. Class (written directly in the class body) for shared constants. Careful: a list as a class attribute is **shared** by every object.
 
-**"Quando uso l'ereditarietà?"** Solo quando vale davvero "è un" (un `ContoRisparmio` **è un** `Conto`). Se invece una classe **usa** un'altra ("ha un" notificatore, "ha un" database), passala nel costruttore: è la composizione, ed è quasi sempre la scelta migliore.
+**"When should I use inheritance?"** Only when "is a" really holds (a `SavingsAccount` **is an** `Account`). If a class **uses** another one ("has a" notifier, "has a" database), pass it into the constructor: that's composition, and it is almost always the better choice.

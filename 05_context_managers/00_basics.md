@@ -1,87 +1,87 @@
-# Context manager: il caso base
+# Context managers: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_context_managers.py`](00_recipes_context_managers.py).
+Start here. Once this is clear, move on to [`00_recipes_context_managers.py`](00_recipes_context_managers.py).
 
-## 1. L'idea: la chiave del bagno al bar
+## 1. The idea: the café restroom key
 
-- Al bar chiedi la **chiave del bagno** (apri la risorsa).
-- La usi (il blocco di codice).
-- La **restituisci sempre** al bancone, anche se ti è caduto il telefono nel lavandino (anche se c'è un errore).
-- Il `with` è il barista che te la dà e se la riprende **in ogni caso**: tu non devi ricordarti di restituirla.
+- At a café you ask for the **restroom key** (acquire the resource).
+- You use it (the block of code).
+- You **always give it back** at the counter, even if you dropped your phone in the sink (even if there is an error).
+- `with` is the barista who hands it over and takes it back **no matter what**: you don't have to remember to return it.
 
-Si usa per tutto ciò che va **aperto e poi chiuso**: file, lock, connessioni al DB, transazioni.
+Use it for anything that must be **opened and then closed**: files, locks, DB connections, transactions.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-with open("file.txt") as f:     # apre, mette il file in f
-    dati = f.read()             # usi la risorsa
-# qui il file è GIÀ chiuso, anche se dentro c'era un errore
+with open("file.txt") as f:     # opens, puts the file in f
+    data = f.read()             # use the resource
+# here the file is ALREADY closed, even if there was an error inside
 
-# per scriverne uno tuo, il modo più rapido:
+# the quickest way to write your own:
 from contextlib import contextmanager
 
 @contextmanager
-def risorsa():
-    # prima di yield = apertura
-    yield valore
-    # dopo yield = chiusura (mettila in finally!)
+def resource():
+    # before yield = setup
+    yield value
+    # after yield = teardown (put it in finally!)
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 from contextlib import contextmanager
 
 
-# ---- MODO 1: funzione con @contextmanager (il più usato)
+# ---- OPTION 1: a function with @contextmanager (the most common)
 @contextmanager
-def connessione(nome):
-    print(f"apro {nome}")             # 1. acquisisci
-    conn = {"nome": nome}
+def connection(name):
+    print(f"open {name}")             # 1. acquire
+    conn = {"name": name}
     try:
-        yield conn                    # 2. consegna la risorsa al blocco with
+        yield conn                    # 2. hand the resource to the with block
     finally:
-        print(f"chiudo {nome}")       # 3. rilascia SEMPRE, anche con errore
+        print(f"close {name}")        # 3. ALWAYS release, even on error
 
 
-# ---- MODO 2: classe con __enter__ / __exit__ (stessa cosa)
-class Connessione:
-    def __init__(self, nome):
-        self.nome = nome
+# ---- OPTION 2: a class with __enter__ / __exit__ (same thing)
+class Connection:
+    def __init__(self, name):
+        self.name = name
 
-    def __enter__(self):              # = prima di yield
-        print(f"apro {self.nome}")
-        return self                   # questo finisce in "as c"
+    def __enter__(self):              # = before yield
+        print(f"open {self.name}")
+        return self                   # this is what "as c" receives
 
-    def __exit__(self, tipo, errore, traceback):   # = finally
-        print(f"chiudo {self.nome}")
-        return False                  # False: l'errore (se c'è) prosegue
+    def __exit__(self, exc_type, exc, traceback):   # = finally
+        print(f"close {self.name}")
+        return False                  # False: the error (if any) propagates
 
 
-# ---- USO
-with connessione("db") as c:
-    print("uso", c["nome"])
+# ---- USE
+with connection("db") as c:
+    print("using", c["name"])
 
 try:
-    with Connessione("db2") as c:
-        raise ValueError("qualcosa va storto")
+    with Connection("db2") as c:
+        raise ValueError("something went wrong")
 except ValueError:
-    print("errore gestito, ma la connessione è stata chiusa lo stesso")
+    print("error handled, but the connection was closed anyway")
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `with connessione("db") as c:` esegue il codice **fino a `yield`**: stampa "apro db".
-2. Il valore di `yield` finisce in `c`.
-3. Python esegue il blocco del `with` ("uso db").
-4. Uscendo dal blocco riprende **dopo `yield`**: il `finally` stampa "chiudo db".
-5. Nel secondo esempio il blocco solleva un errore: Python chiama **comunque** `__exit__` (stampa "chiudo db2") e poi l'errore prosegue fino all'`except`.
+1. `with connection("db") as c:` runs the code **up to `yield`**: prints "open db".
+2. The yielded value ends up in `c`.
+3. Python runs the body of the `with` ("using db").
+4. Leaving the block it resumes **after `yield`**: the `finally` prints "close db".
+5. In the second example the block raises: Python **still** calls `__exit__` (prints "close db2") and then the error propagates to the `except`.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Perché non basta chiamare `close()` alla fine?"** Perché se prima di `close()` c'è un errore, quella riga non viene mai eseguita e la risorsa resta aperta. `with` garantisce la chiusura.
+**"Why isn't calling `close()` at the end enough?"** Because if there is an error before `close()`, that line never runs and the resource stays open. `with` guarantees the cleanup.
 
-**"Cosa restituisce `__exit__`?"** Se restituisce `True` l'errore viene **nascosto**; con `False` (o niente) l'errore prosegue. Quasi sempre vuoi `False`.
+**"What does `__exit__` return?"** If it returns `True` the error is **suppressed**; with `False` (or nothing) the error propagates. You almost always want `False`.
 
-**"Perché ci vuole il `try/finally` attorno a `yield`?"** Se il blocco `with` solleva, l'errore "esce" dal punto di `yield`: senza `finally` il codice di chiusura verrebbe saltato.
+**"Why do I need `try/finally` around `yield`?"** If the `with` block raises, the error "comes out" at the `yield`: without `finally` the cleanup code would be skipped.

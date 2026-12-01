@@ -1,166 +1,166 @@
-# Threading: il caso base
+# Threading: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_threading.py`](00_recipes_threading.py).
+Start here. Once this is clear, move on to [`00_recipes_threading.py`](00_recipes_threading.py).
 
-Qui ci sono due scheletri: **A. far lavorare più thread insieme** (il più semplice) e
-**B. producer / consumer con una coda** (il più chiesto nei colloqui).
+Two skeletons: **A. several threads working together** (the simplest) and
+**B. producer / consumer with a queue** (the most common pattern).
 
 ---
 
-## A. Più thread insieme
+## A. Several threads working together
 
-### 1. L'idea: le casse del supermercato
+### 1. The idea: supermarket checkouts
 
-- Hai 10 clienti da servire. Con **una cassa** li servi uno dopo l'altro.
-- Apri **4 casse** (4 thread): i clienti vengono serviti in parallelo e finisci prima.
-- Le casse condividono **un solo registro dei totali**: se due cassieri ci scrivono nello stesso istante, uno cancella il numero dell'altro. Per questo il registro ha **una chiave** (il `Lock`): ci scrive solo chi ha la chiave.
+- You have 10 customers. With **one checkout** you serve them one after another.
+- Open **4 checkouts** (4 threads): customers are served in parallel and you finish sooner.
+- The checkouts share **one ledger of totals**: if two cashiers write to it at the same instant, one overwrites the other. So the ledger has **a key** (the `Lock`): only whoever holds the key may write.
 
-Funziona bene quando il lavoro è soprattutto **attesa** (rete, disco): mentre un thread aspetta, gli altri lavorano.
+This works well when the work is mostly **waiting** (network, disk): while one thread waits, the others work.
 
-### 2. Le operazioni
+### 2. The operations
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
 import threading
 
-with ThreadPoolExecutor(max_workers=4) as pool:   # apre 4 "casse"
-    risultati = list(pool.map(funzione, elementi))   # funzione(x) per ogni x, in parallelo
+with ThreadPoolExecutor(max_workers=4) as pool:      # open 4 "checkouts"
+    results = list(pool.map(function, items))        # function(x) for every x, in parallel
 
 lock = threading.Lock()
-with lock:            # solo un thread alla volta entra qui
-    totale += 1
+with lock:            # only one thread at a time gets in here
+    total += 1
 ```
 
-### 3. Lo scheletro, sempre lo stesso
+### 3. The skeleton, always the same
 
 ```python
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-totale = 0
+total = 0
 lock = threading.Lock()
 
 
-def lavora(x):
-    global totale
-    time.sleep(0.1)            # <-- qui il lavoro vero (es. scarica(x))
-    with lock:                 # proteggi lo stato condiviso
-        totale += 1
+def work(x):
+    global total
+    time.sleep(0.1)            # <-- the real work goes here (e.g. download(x))
+    with lock:                 # protect shared state
+        total += 1
     return x * 2
 
 
-inizio = time.perf_counter()
+start = time.perf_counter()
 with ThreadPoolExecutor(max_workers=4) as pool:
-    risultati = list(pool.map(lavora, range(10)))   # stesso ordine dell'input
+    results = list(pool.map(work, range(10)))     # same order as the input
 
-print(risultati)                                     # [0, 2, 4, ..., 18]
-print(totale)                                        # 10
-print(f"{time.perf_counter() - inizio:.1f}s")       # ~0.3s invece di 1s
+print(results)                                     # [0, 2, 4, ..., 18]
+print(total)                                       # 10
+print(f"{time.perf_counter() - start:.1f}s")      # ~0.3s instead of 1s
 ```
 
-### 4. Cosa succede, passo per passo
+### 4. What happens, step by step
 
-1. `ThreadPoolExecutor(4)` crea 4 thread pronti a lavorare.
-2. `pool.map` dà a ogni thread un elemento; quando un thread finisce, prende il successivo.
-3. Mentre un thread dorme (`sleep` = attesa di rete), gli altri lavorano: 10 lavori da 0.1s in ~0.3s.
-4. Quando due thread vogliono aggiornare `totale`, il `Lock` li mette in fila.
-5. All'uscita dal `with` il main aspetta che tutti i thread abbiano finito.
+1. `ThreadPoolExecutor(4)` creates 4 threads ready to work.
+2. `pool.map` hands each thread one item; when a thread finishes, it takes the next one.
+3. While one thread sleeps (`sleep` = waiting on the network), the others work: 10 jobs of 0.1s in ~0.3s.
+4. When two threads want to update `total`, the `Lock` makes them take turns.
+5. Leaving the `with` block, the main thread waits for every worker to finish.
 
-### Le 3 domande che di solito confondono
+### The 3 questions that usually cause confusion
 
-**"Perché serve il lock se c'è il GIL?"** `totale += 1` sono tre passi (leggi, somma, scrivi). Un thread può essere interrotto in mezzo e un incremento si perde. Il GIL non lo impedisce.
+**"Why do I need a lock if there is a GIL?"** `total += 1` is three steps (read, add, write). A thread can be interrupted in the middle and an increment is lost. The GIL does not prevent that.
 
-**"E se una chiamata fallisce?"** Con `map` l'eccezione salta fuori mentre leggi i risultati e perdi gli altri. Se possono esserci errori usa `submit` + `as_completed` (vedi `parallelo_ok_e_falliti` nelle ricette).
+**"What if one call fails?"** With `map` the exception surfaces while you iterate the results and you lose the rest. If failures are possible, use `submit` + `as_completed` (see the recipes).
 
-**"Thread o processi?"** Thread per lavoro di **attesa** (rete, disco). Per **calcoli** pesanti i thread non accelerano (GIL): usa i processi (cartella `02_multiprocessing`).
+**"Threads or processes?"** Threads for **waiting** work (network, disk). For heavy **computation** threads do not speed things up (GIL): use processes (folder `02_multiprocessing`).
 
 ---
 
-## B. Producer / consumer con la coda
+## B. Producer / consumer with a queue
 
-### 1. L'idea: una pizzeria
+### 1. The idea: a pizzeria
 
-- Il **cameriere** (producer) prende le ordinazioni e le appende su un gancio.
-- Il **gancio** (la coda) è una fila di ordinazioni: chi arriva prima viene servito prima.
-- I **pizzaioli** (consumer, 3 thread) prendono ciascuno la prossima ordinazione dal gancio, fanno la pizza, poi ne prendono un'altra.
-- Se il gancio è vuoto, il pizzaiolo **aspetta** senza fare niente.
-- A fine serata il cameriere appende un biglietto **"CHIUSO" per ogni pizzaiolo**. Chi lo legge si toglie il grembiule e va a casa. Questo biglietto è la **sentinella**.
+- The **waiter** (producer) takes orders and pins them on a hook.
+- The **hook** (the queue) is a line of orders: first in, first served.
+- The **pizza makers** (consumers, 3 threads) each take the next order from the hook, make the pizza, then take another one.
+- If the hook is empty, a pizza maker **waits** doing nothing.
+- At closing time the waiter pins one **"CLOSED" note per pizza maker**. Whoever reads it takes off the apron and goes home. That note is the **sentinel**.
 
-Il producer non sa chi farà il lavoro e i consumer non sanno da dove arriva: si parlano solo attraverso la coda.
+The producer doesn't know who will do the work and the consumers don't know where it comes from: they only talk through the queue.
 
-### 2. Le 3 operazioni sulla coda
+### 2. The 3 queue operations
 
 ```python
 from queue import Queue
 
-coda = Queue()
-coda.put(x)      # mette x in fondo alla coda
-x = coda.get()   # prende il primo elemento; se la coda è vuota, ASPETTA finché arriva qualcosa
+q = Queue()
+q.put(x)      # append x to the end of the queue
+x = q.get()   # take the first item; if the queue is empty, WAIT until something arrives
 ```
 
-`Queue` è già thread-safe: più thread possono fare `put` e `get` insieme senza lock. È per questo che si usa.
+`Queue` is already thread-safe: many threads can `put` and `get` at the same time without a lock. That is why it is used.
 
-### 3. Lo scheletro, sempre lo stesso
+### 3. The skeleton, always the same
 
 ```python
 import threading
 from queue import Queue
 
-STOP = None          # la sentinella: un valore che non può essere un dato vero
-N_WORKER = 3
+STOP = None          # the sentinel: a value that can never be real data
+N_WORKERS = 3
 
-coda = Queue()
-risultati = []
+q = Queue()
+results = []
 lock = threading.Lock()
 
 
-# ---- PRODUCER: riempie la coda, poi una sentinella per ogni worker
+# ---- PRODUCER: fill the queue, then one sentinel per worker
 def producer():
     for i in range(1, 21):
-        coda.put(i)
-    for _ in range(N_WORKER):
-        coda.put(STOP)
+        q.put(i)
+    for _ in range(N_WORKERS):
+        q.put(STOP)
 
 
-# ---- CONSUMER: ciclo infinito, esce quando trova la sentinella
+# ---- CONSUMER: infinite loop, exits when it sees the sentinel
 def consumer():
     while True:
-        item = coda.get()          # aspetta qui se la coda è vuota
+        item = q.get()             # waits here if the queue is empty
         if item is STOP:
-            break                  # fine lavoro per questo worker
-        r = f"lavorato-{item}"     # <-- qui fai il lavoro vero (es. scarica(item))
+            break                  # this worker is done
+        r = f"processed-{item}"    # <-- the real work goes here (e.g. download(item))
         with lock:
-            risultati.append(r)
+            results.append(r)
 
 
-# ---- MAIN: crea i thread, li avvia, aspetta che finiscano
+# ---- MAIN: create the threads, start them, wait for them
 threads = [threading.Thread(target=producer)]
-threads += [threading.Thread(target=consumer) for _ in range(N_WORKER)]
+threads += [threading.Thread(target=consumer) for _ in range(N_WORKERS)]
 
 for t in threads:
-    t.start()      # partono tutti
+    t.start()      # all of them start
 for t in threads:
-    t.join()       # il main aspetta che ognuno abbia finito
+    t.join()       # main waits for each one to finish
 
-print(len(risultati))   # 20
+print(len(results))   # 20
 ```
 
-Le parti sono sempre tre: **producer**, **consumer** e **main** che avvia e aspetta. Cambia solo cosa metti nella coda e cosa fa il consumer con ogni elemento.
+There are always three parts: **producer**, **consumer** and a **main** that starts and waits. Only what you put in the queue and what the consumer does with each item change.
 
-### 4. Cosa succede, passo per passo
+### 4. What happens, step by step
 
-1. Il main avvia 4 thread: 1 producer e 3 consumer.
-2. I consumer fanno `coda.get()` ma la coda è vuota, quindi restano fermi ad aspettare.
-3. Il producer mette 1, 2, 3, ... e ogni consumer libero prende il prossimo elemento e lo lavora.
-4. Il producer ha finito i numeri e mette STOP, STOP, STOP, uno per ogni consumer.
-5. Ogni consumer, quando trova STOP, esce dal `while` e il suo thread termina.
-6. Il main era fermo sui `join()`: quando tutti i thread sono finiti, prosegue e stampa.
+1. Main starts 4 threads: 1 producer and 3 consumers.
+2. The consumers call `q.get()` but the queue is empty, so they wait.
+3. The producer puts 1, 2, 3, ... and each free consumer takes the next item and processes it.
+4. The producer runs out of numbers and puts STOP, STOP, STOP, one per consumer.
+5. Each consumer that gets STOP leaves the `while` loop and its thread ends.
+6. Main was blocked on `join()`: when every thread is done, it continues and prints.
 
-### Le 3 domande che di solito confondono
+### The 3 questions that usually cause confusion
 
-**"Perché una sentinella per ogni worker?"** Ogni `get` prende un solo elemento. Se metti un solo STOP, un worker esce e gli altri due restano bloccati per sempre su `get()`, e il programma non finisce mai.
+**"Why one sentinel per worker?"** Each `get` takes one item. With a single STOP, one worker exits and the other two stay blocked on `get()` forever, so the program never ends.
 
-**"Come passo i dati?"** Con `put` dal producer e `get` dal consumer, nient'altro. Non passi argomenti alle funzioni dei thread: entrambi vedono la stessa coda.
+**"How do I pass data?"** With `put` from the producer and `get` from the consumer, nothing else. You don't pass arguments to the thread functions: both see the same queue.
 
-**"Come restituisco i risultati?"** Un `Thread` non ha un return. O scrivi in una lista condivisa protetta da lock, come sopra, o metti i risultati in una seconda `Queue`, che è già thread-safe.
+**"How do I return results?"** A `Thread` has no return value. Either write to a shared list protected by a lock, as above, or put results in a second `Queue`, which is already thread-safe.

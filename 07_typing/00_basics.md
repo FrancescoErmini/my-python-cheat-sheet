@@ -1,78 +1,78 @@
-# Typing: il caso base
+# Typing: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_typing.py`](00_recipes_typing.py).
+Start here. Once this is clear, move on to [`00_recipes_typing.py`](00_recipes_typing.py).
 
-## 1. L'idea: le etichette sui barattoli
+## 1. The idea: labels on jars
 
-- In cucina scrivi un'**etichetta** su ogni barattolo: "zucchero", "sale".
-- L'etichetta **non impedisce** fisicamente di metterci dentro il sale: Python a runtime **non controlla** i tipi.
-- Ma c'è un **controllore** (mypy, Pyright, l'editor) che legge le etichette **prima** di cucinare e ti avvisa: "stai mettendo il sale nel barattolo dello zucchero".
-- Più etichette metti, più errori trova il controllore prima che il programma giri.
+- In the kitchen you put a **label** on each jar: "sugar", "salt".
+- The label **doesn't physically stop** you from putting salt in it: Python **does not check** types at runtime.
+- But there is an **inspector** (mypy, Pyright, your editor) that reads the labels **before** you cook and warns you: "you're putting salt in the sugar jar".
+- The more labels you add, the more mistakes the inspector catches before the program runs.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-def f(nome: str, eta: int = 0) -> str: ...   # tipo dei parametri e del valore restituito
-x: list[int] = []                            # contenitori: list[int], dict[str, float], tuple[int, str]
-y: str | None = None                         # "una stringa oppure niente"
-from typing import Protocol                  # "qualunque oggetto che ha questi metodi"
+def f(name: str, age: int = 0) -> str: ...   # parameter types and return type
+x: list[int] = []                            # containers: list[int], dict[str, float], tuple[int, str]
+y: str | None = None                         # "a string or nothing"
+from typing import Protocol                  # "any object that has these methods"
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 from dataclasses import dataclass
 from typing import Protocol
 
 
-# ---- dati: dataclass con campi tipizzati
+# ---- data: a dataclass with typed fields
 @dataclass
-class Utente:
+class User:
     id: int
-    nome: str
-    email: str | None = None          # opzionale
+    name: str
+    email: str | None = None          # optional
 
 
-# ---- funzione: parametri e ritorno tipizzati
-def trova(utenti: list[Utente], id: int) -> Utente | None:
-    for u in utenti:
+# ---- function: typed parameters and return value
+def find(users: list[User], id: int) -> User | None:
+    for u in users:
         if u.id == id:
             return u
-    return None                       # il tipo dice al chiamante: "controlla il None!"
+    return None                       # the type tells the caller: "check for None!"
 
 
-# ---- contratto: Protocol = "mi basta che abbia questo metodo"
-class Notificatore(Protocol):
-    def invia(self, a: str, testo: str) -> None: ...
+# ---- contract: Protocol = "all I need is this method"
+class Notifier(Protocol):
+    def send(self, to: str, text: str) -> None: ...
 
 
-class Email:                          # NON eredita da Notificatore, ma ha invia(): va bene
-    def invia(self, a: str, testo: str) -> None:
-        print(f"email a {a}: {testo}")
+class Email:                          # does NOT inherit from Notifier, but has send(): that's enough
+    def send(self, to: str, text: str) -> None:
+        print(f"email to {to}: {text}")
 
 
-def benvenuto(n: Notificatore, u: Utente) -> None:
-    n.invia(u.nome, "benvenuto!")
+def welcome(n: Notifier, u: User) -> None:
+    n.send(u.name, "welcome!")
 
 
-utenti = [Utente(1, "ann"), Utente(2, "bob", "bob@x.it")]
-u = trova(utenti, 2)
-if u is not None:                     # "restringi" il tipo: da Utente | None a Utente
-    benvenuto(Email(), u)
+users = [User(1, "ann"), User(2, "bob", "bob@example.com")]
+u = find(users, 2)
+if u is not None:                     # "narrow" the type: from User | None to User
+    welcome(Email(), u)
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. Python esegue il codice **ignorando** i tipi: `Utente("1", 2)` girerebbe senza errori.
-2. Se lanci `mypy file.py`, mypy legge le etichette e segnala ad esempio `Utente("1", 2)` o `trova(utenti, "2")`.
-3. Dopo `u = trova(...)` il controllore sa che `u` può essere `None`: se scrivi `u.nome` senza `if` ti avvisa.
-4. Dentro `if u is not None:` sa che `u` è un `Utente`: niente avvisi.
-5. `Email` va bene come `Notificatore` perché ha il metodo `invia` con la firma giusta, anche senza ereditarietà.
+1. Python runs the code **ignoring** the types: `User("1", 2)` would run without errors.
+2. If you run `mypy file.py`, mypy reads the labels and flags, for example, `User("1", 2)` or `find(users, "2")`.
+3. After `u = find(...)` the checker knows `u` may be `None`: if you write `u.name` without the `if` it warns you.
+4. Inside `if u is not None:` it knows `u` is a `User`: no warnings.
+5. `Email` is accepted as a `Notifier` because it has a `send` method with the right signature, no inheritance needed.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Se sbaglio un tipo, Python dà errore?"** No. Le annotazioni sono solo informazioni: l'errore lo trova mypy/l'editor. Se ti serve la validazione **a runtime** (dati da un'API, JSON) usa Pydantic.
+**"If I get a type wrong, does Python raise an error?"** No. Annotations are just information: mypy / the editor finds the mistake. If you need **runtime** validation (API data, JSON) use Pydantic.
 
-**"Che differenza c'è tra `Any` e `object`?"** `Any` spegne i controlli: puoi fare qualunque cosa (e sbagliare). `object` accetta tutto ma ti obbliga a controllare il tipo (`isinstance`) prima di usarlo.
+**"What's the difference between `Any` and `object`?"** `Any` turns checking off: you can do anything (and get it wrong). `object` accepts everything but forces you to check the type (`isinstance`) before using it.
 
-**"Protocol o ABC?"** ABC: le classi devono **ereditare** esplicitamente. Protocol: basta **avere** i metodi giusti, comodo per librerie esterne e oggetti finti nei test.
+**"Protocol or ABC?"** ABC: classes must **inherit** explicitly. Protocol: it's enough to **have** the right methods, handy for third-party libraries and fakes in tests.

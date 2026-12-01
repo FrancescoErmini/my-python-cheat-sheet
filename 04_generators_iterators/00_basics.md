@@ -1,32 +1,32 @@
-# Generatori: il caso base
+# Generators: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_generators.py`](00_recipes_generators.py).
+Start here. Once this is clear, move on to [`00_recipes_generators.py`](00_recipes_generators.py).
 
-## 1. L'idea: il nastro del sushi
+## 1. The idea: the sushi conveyor belt
 
-- Una **lista** è un vassoio con tutti i 1.000 piatti già pronti: occupa un tavolo enorme (la memoria).
-- Un **generatore** è il **nastro del sushi**: il cuoco prepara **un piatto alla volta**, solo quando qualcuno lo prende. Sul nastro c'è sempre poco.
-- Il cuoco, dopo aver messo un piatto, **si ferma e si ricorda dov'era** (`yield`). Quando prendi il piatto successivo, riprende da lì.
-- Quando i piatti finiscono, il nastro si ferma. E non si riavvolge: un generatore si usa **una volta sola**.
+- A **list** is a tray with all 1,000 dishes already prepared: it takes a huge table (memory).
+- A **generator** is the **sushi conveyor belt**: the chef prepares **one dish at a time**, only when someone takes one. There is always little on the belt.
+- After placing a dish, the chef **stops and remembers where they were** (`yield`). When you take the next dish, they continue from there.
+- When the dishes run out, the belt stops. And it doesn't rewind: a generator can be used **only once**.
 
-Si usa per dati **grandi** o **infiniti**: file da 20 GB, stream, pagine di un'API.
+Use it for **large** or **infinite** data: 20 GB files, streams, API pages.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-def numeri():
-    yield 1        # "metti un piatto sul nastro e fermati qui"
+def numbers():
+    yield 1        # "put a dish on the belt and stop here"
     yield 2
 
-g = numeri()       # NON esegue niente: crea il nastro
-next(g)            # 1  -> esegue fino al primo yield
-for x in g:        # 2  -> il for chiama next() finché il generatore finisce
+g = numbers()      # runs NOTHING: it just creates the belt
+next(g)            # 1  -> runs up to the first yield
+for x in g:        # 2  -> the for loop calls next() until the generator is exhausted
     print(x)
 
-quadrati = (x * x for x in range(10))   # generator expression: come una list comprehension ma lazy
+squares = (x * x for x in range(10))   # generator expression: like a list comprehension, but lazy
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import json
@@ -34,43 +34,43 @@ import tempfile
 from pathlib import Path
 
 
-# ---- SORGENTE: legge un record alla volta (mai tutto il file in memoria)
-def leggi_record(path):
+# ---- SOURCE: reads one record at a time (never the whole file in memory)
+def read_records(path):
     with path.open(encoding="utf-8") as f:
-        for riga in f:                       # anche il file si legge riga per riga
-            yield json.loads(riga)           # consegna UN record e si ferma qui
+        for line in f:                       # files are read line by line too
+            yield json.loads(line)           # hand over ONE record and pause here
 
 
-# ---- TRASFORMAZIONE: prende un generatore, restituisce un generatore
-def solo_italia(records):
+# ---- TRANSFORMATION: takes a generator, returns a generator
+def only_italy(records):
     for r in records:
-        if r["paese"] == "IT":
+        if r["country"] == "IT":
             yield r
 
 
-# ---- USO: la pipeline si consuma con un for (o sum, max, ...)
-path = Path(tempfile.mkdtemp()) / "ordini.jsonl"
-path.write_text("\n".join(json.dumps({"id": i, "paese": "IT" if i % 2 else "FR", "euro": i})
+# ---- USE: the pipeline is consumed by a for loop (or sum, max, ...)
+path = Path(tempfile.mkdtemp()) / "orders.jsonl"
+path.write_text("\n".join(json.dumps({"id": i, "country": "IT" if i % 2 else "FR", "eur": i})
                           for i in range(10)), encoding="utf-8")
 
-totale = sum(r["euro"] for r in solo_italia(leggi_record(path)))
-print(totale)            # 25  (1 + 3 + 5 + 7 + 9)
+total = sum(r["eur"] for r in only_italy(read_records(path)))
+print(total)             # 25  (1 + 3 + 5 + 7 + 9)
 ```
 
-Le parti sono sempre tre: una **sorgente** che fa `yield`, zero o più **trasformazioni** che prendono e restituiscono generatori, e un **consumatore** finale (`for`, `sum`, `list`...).
+There are always three parts: a **source** that yields, zero or more **transformations** that take and return generators, and a final **consumer** (`for`, `sum`, `list`...).
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `leggi_record(path)` e `solo_italia(...)` **non leggono niente**: creano solo i generatori.
-2. `sum` chiede il primo elemento a `solo_italia`, che lo chiede a `leggi_record`.
-3. `leggi_record` legge **una riga**, la trasforma in dict, fa `yield` e si ferma.
-4. `solo_italia` guarda il record: se è FR lo scarta e ne chiede un altro; se è IT lo passa a `sum`.
-5. Si ripete finché il file finisce. In memoria c'è sempre **un solo record**.
+1. `read_records(path)` and `only_italy(...)` **read nothing**: they only create generators.
+2. `sum` asks `only_italy` for the first item, which asks `read_records`.
+3. `read_records` reads **one line**, turns it into a dict, yields it and pauses.
+4. `only_italy` looks at the record: if it's FR it drops it and asks for another; if it's IT it passes it to `sum`.
+5. This repeats until the file ends. There is always **one record** in memory.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Che differenza c'è tra `yield` e `return`?"** `return` termina la funzione e restituisce un valore. `yield` consegna un valore e **mette in pausa** la funzione, ricordando variabili e posizione; riprende al prossimo `next()`.
+**"What's the difference between `yield` and `return`?"** `return` ends the function and returns a value. `yield` hands over a value and **pauses** the function, remembering its variables and position; it resumes on the next `next()`.
 
-**"Perché la seconda volta il mio generatore è vuoto?"** Perché si consuma una volta sola, come il nastro che non si riavvolge. Se ti serve due volte, ricrealo (richiama la funzione) o salvalo in una lista (se è piccolo).
+**"Why is my generator empty the second time?"** Because it is consumed once, like a belt that doesn't rewind. If you need it twice, recreate it (call the function again) or store it in a list (if it is small).
 
-**"Quando uso una lista invece?"** Quando i dati sono pochi, ti servono più volte, o ti serve `len()` / l'accesso per indice `[3]`.
+**"When should I use a list instead?"** When the data is small, you need it several times, or you need `len()` / index access like `[3]`.

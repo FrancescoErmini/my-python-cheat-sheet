@@ -1,88 +1,88 @@
-# Resilienza: il caso base
+# Resilience: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_resilience.py`](00_recipes_resilience.py).
+Start here. Once this is clear, move on to [`00_recipes_resilience.py`](00_recipes_resilience.py).
 
-## 1. L'idea: chiamare un amico che non risponde
+## 1. The idea: calling a friend who doesn't answer
 
-- Chiami un amico e **non risponde** (timeout, rete giù). Non rinunci subito: **riprovi**.
-- Ma non lo chiami 100 volte al secondo: aspetti **1 minuto**, poi **2**, poi **4** (backoff esponenziale).
-- Aggiungi qualche secondo **a caso** (jitter), così tu e altri amici non richiamate tutti nello stesso istante.
-- Dopo 3-4 tentativi **smetti** e lo dici (errore).
-- Se invece ti risponde "numero inesistente" (credenziali sbagliate, 401/400) **non ha senso riprovare**: smetti subito.
+- You call a friend and **they don't answer** (timeout, network down). You don't give up immediately: you **try again**.
+- But you don't call 100 times a second: you wait **1 minute**, then **2**, then **4** (exponential backoff).
+- You add a few **random** seconds (jitter), so you and other friends don't all call back at the same instant.
+- After 3-4 attempts you **stop** and report it (error).
+- If instead you hear "this number does not exist" (wrong credentials, 401/400) **there is no point retrying**: stop at once.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-for tentativo in range(N):                 # numero massimo di tentativi
+for attempt in range(N):                   # maximum number of attempts
     try:
-        return chiamata()                  # se riesce, esci subito
-    except ErroreTemporaneo:               # riprova SOLO gli errori temporanei
-        time.sleep(base * 2 ** tentativo)  # aspetta sempre di più
-raise                                      # finiti i tentativi: rilancia l'errore
+        return call()                      # if it succeeds, return right away
+    except TransientError:                 # retry ONLY transient errors
+        time.sleep(base * 2 ** attempt)    # wait longer each time
+raise                                      # out of attempts: re-raise the error
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import random
 import time
 
-TENTATIVI = 4
-BASE = 0.1                                   # secondi
+ATTEMPTS = 4
+BASE = 0.1                                   # seconds
 
 
-class ErrorePermanente(Exception):           # es. 401, 400: inutile riprovare
+class PermanentError(Exception):             # e.g. 401, 400: pointless to retry
     pass
 
 
-def con_retry(chiamata):
-    for i in range(TENTATIVI):
+def with_retry(call):
+    for i in range(ATTEMPTS):
         try:
-            return chiamata()                                # 1. prova
-        except (TimeoutError, ConnectionError) as e:        # 2. solo errori TEMPORANEI
-            if i == TENTATIVI - 1:
-                raise                                        # 3. ultimo tentativo: arrenditi
-            attesa = BASE * 2 ** i + random.uniform(0, 0.05)   # 4. backoff + jitter
-            print(f"tentativo {i + 1} fallito ({e}), riprovo tra {attesa:.2f}s")
-            time.sleep(attesa)
-    # ErrorePermanente non è catturato: esce subito al primo tentativo
+            return call()                                    # 1. try
+        except (TimeoutError, ConnectionError) as e:        # 2. TRANSIENT errors only
+            if i == ATTEMPTS - 1:
+                raise                                        # 3. last attempt: give up
+            delay = BASE * 2 ** i + random.uniform(0, 0.05)  # 4. backoff + jitter
+            print(f"attempt {i + 1} failed ({e}), retrying in {delay:.2f}s")
+            time.sleep(delay)
+    # PermanentError is not caught: it escapes on the first attempt
 
 
-# ---- un servizio finto che fallisce 2 volte e poi funziona
-chiamate = 0
+# ---- a fake service that fails twice, then works
+calls = 0
 
-def servizio_instabile():
-    global chiamate
-    chiamate += 1
-    if chiamate <= 2:
+def flaky_service():
+    global calls
+    calls += 1
+    if calls <= 2:
         raise TimeoutError("timeout")
-    return "risposta"
+    return "response"
 
 
-print(con_retry(servizio_instabile))         # 2 retry, poi "risposta"
+print(with_retry(flaky_service))             # 2 retries, then "response"
 
 
-def servizio_rotto():
-    raise ErrorePermanente("401: credenziali sbagliate")
+def broken_service():
+    raise PermanentError("401: bad credentials")
 
 try:
-    con_retry(servizio_rotto)
-except ErrorePermanente as e:
-    print("nessun retry:", e)                # fallisce subito
+    with_retry(broken_service)
+except PermanentError as e:
+    print("no retry:", e)                    # fails immediately
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. Tentativo 1: `servizio_instabile` solleva `TimeoutError`. È temporaneo: aspetta ~0.1s.
-2. Tentativo 2: di nuovo timeout. Aspetta ~0.2s (il doppio).
-3. Tentativo 3: funziona, `con_retry` restituisce "risposta".
-4. Con `servizio_rotto` l'errore è `ErrorePermanente`: non è nella lista dell'`except`, quindi esce subito senza aspettare.
-5. Se tutti e 4 i tentativi fallissero, l'ultimo `raise` rilancerebbe l'errore al chiamante.
+1. Attempt 1: `flaky_service` raises `TimeoutError`. It's transient: wait ~0.1s.
+2. Attempt 2: timeout again. Wait ~0.2s (double).
+3. Attempt 3: it works, `with_retry` returns "response".
+4. With `broken_service` the error is `PermanentError`: it isn't in the `except` list, so it escapes immediately without waiting.
+5. If all 4 attempts failed, the final `raise` would re-raise the error to the caller.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Perché aspettare sempre di più e con un po' di caso?"** Se il servizio è sovraccarico, riprovare subito lo peggiora. Il backoff gli dà respiro; il jitter evita che migliaia di client riprovino tutti nello stesso istante.
+**"Why wait longer each time, with some randomness?"** If the service is overloaded, retrying immediately makes it worse. Backoff gives it room to recover; jitter stops thousands of clients from retrying at the same instant.
 
-**"Quali errori riprovo?"** Timeout, errori di rete, HTTP 429 (troppe richieste: rispetta `Retry-After`) e 5xx. **Mai** 400/401/403/404: riprovando ottieni lo stesso errore.
+**"Which errors should I retry?"** Timeouts, network errors, HTTP 429 (too many requests: honour `Retry-After`) and 5xx. **Never** 400/401/403/404: retrying gives you the same error.
 
-**"E se il servizio è giù per minuti?"** Il retry da solo continua a martellarlo. Qui serve il **circuit breaker**: dopo N fallimenti smette di chiamare per un po' e fallisce subito (vedi `CircuitBreaker` e `chiamata_resiliente` nelle ricette).
+**"What if the service is down for minutes?"** Retry alone keeps hammering it. That's what a **circuit breaker** is for: after N failures it stops calling for a while and fails fast (see the circuit breaker in the recipes).

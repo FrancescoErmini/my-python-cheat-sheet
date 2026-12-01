@@ -1,64 +1,64 @@
-# Multiprocessing: il caso base
+# Multiprocessing: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_multiprocessing.py`](00_recipes_multiprocessing.py).
+Start here. Once this is clear, move on to [`00_recipes_multiprocessing.py`](00_recipes_multiprocessing.py).
 
-## 1. L'idea: cuochi in una cucina sola vs cucine separate
+## 1. The idea: one kitchen vs separate kitchens
 
-- **Thread** = 4 cuochi nella **stessa cucina con un solo fornello** (il GIL). Se il lavoro è "aspettare che l'acqua bolla" (rete, disco) va benissimo: mentre uno aspetta, un altro usa il fornello. Ma se tutti devono **cucinare** (calcolare), il fornello è uno e vanno uno alla volta.
-- **Processi** = 4 cuochi in **4 cucine separate**, ognuna col suo fornello. Cucinano davvero in parallelo.
-- Prezzo da pagare: aprire una cucina costa, e gli ingredienti vanno **portati** da una cucina all'altra (i dati vengono copiati tra processi).
+- **Threads** = 4 cooks in **the same kitchen with a single stove** (the GIL). If the work is "wait for the water to boil" (network, disk) that is fine: while one waits, another uses the stove. But if everyone needs to **cook** (compute), there is one stove and they take turns.
+- **Processes** = 4 cooks in **4 separate kitchens**, each with its own stove. They really cook in parallel.
+- The price: opening a kitchen is expensive, and ingredients must be **carried** between kitchens (data is copied between processes).
 
-Usa i processi per lavoro **CPU** (calcoli, parsing, compressione) in Python puro.
+Use processes for **CPU-bound** work (computation, parsing, compression) in pure Python.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
 from concurrent.futures import ProcessPoolExecutor
 
-with ProcessPoolExecutor(max_workers=4) as pool:       # apre 4 "cucine"
-    risultati = list(pool.map(funzione, elementi))     # funzione(x) in parallelo, risultati in ordine
+with ProcessPoolExecutor(max_workers=4) as pool:      # open 4 "kitchens"
+    results = list(pool.map(function, items))        # function(x) in parallel, results in order
 ```
 
-È la **stessa interfaccia** di `ThreadPoolExecutor`: cambi una parola.
+It is the **same interface** as `ThreadPoolExecutor`: you change one word.
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import time
 from concurrent.futures import ProcessPoolExecutor
 
 
-def calcola(n):                      # DEVE stare a livello di modulo (non dentro un'altra funzione)
+def compute(n):                      # MUST be defined at module level (not inside another function)
     return sum(i * i for i in range(n))
 
 
-if __name__ == "__main__":           # OBBLIGATORIO con i processi
-    numeri = [3_000_000] * 8
+if __name__ == "__main__":           # REQUIRED with processes
+    numbers = [3_000_000] * 8
 
-    inizio = time.perf_counter()
-    seriale = [calcola(n) for n in numeri]
-    print(f"seriale:  {time.perf_counter() - inizio:.2f}s")
+    start = time.perf_counter()
+    serial = [compute(n) for n in numbers]
+    print(f"serial:    {time.perf_counter() - start:.2f}s")
 
-    inizio = time.perf_counter()
+    start = time.perf_counter()
     with ProcessPoolExecutor(max_workers=4) as pool:
-        paralleli = list(pool.map(calcola, numeri))
-    print(f"processi: {time.perf_counter() - inizio:.2f}s")   # più veloce: dipende da quanti core hai
+        parallel = list(pool.map(compute, numbers))
+    print(f"processes: {time.perf_counter() - start:.2f}s")   # faster: depends on your core count
 
-    print(seriale == paralleli)      # True
+    print(serial == parallel)        # True
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `ProcessPoolExecutor(4)` avvia 4 processi Python separati, ognuno con il suo interprete.
-2. `pool.map` **impacchetta** (pickle) la funzione e ogni numero e li manda ai processi.
-3. Ogni processo calcola sul suo core, in parallelo vero.
-4. I risultati vengono impacchettati, rimandati al main e rimessi **nell'ordine** dell'input.
-5. All'uscita dal `with` i processi vengono chiusi.
+1. `ProcessPoolExecutor(4)` starts 4 separate Python processes, each with its own interpreter.
+2. `pool.map` **serialises** (pickles) the function and each number and sends them to the processes.
+3. Each process computes on its own core, truly in parallel.
+4. Results are pickled, sent back to main and put back **in input order**.
+5. Leaving the `with` block shuts the processes down.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Perché serve `if __name__ == "__main__":`?"** Ogni processo nuovo **reimporta** il tuo file. Senza quel controllo, ogni processo creerebbe a sua volta un pool, all'infinito (o andrebbe in errore).
+**"Why do I need `if __name__ == "__main__":`?"** Every new process **re-imports** your file. Without that guard, each process would create its own pool, forever (or fail with an error).
 
-**"Perché la mia lambda / funzione interna dà errore?"** I dati e la funzione vengono spediti ai processi con `pickle`, che sa spedire solo funzioni definite a livello di modulo. Niente lambda, niente funzioni annidate.
+**"Why does my lambda / nested function fail?"** Data and functions are sent to processes with `pickle`, which can only send functions defined at module level. No lambdas, no nested functions.
 
-**"Se modifico una variabile globale nel processo, il main la vede?"** No. Ogni processo ha la sua **copia** della memoria. Per riportare i dati: **restituiscili** con `return` (il modo giusto), oppure usa `multiprocessing.Value`/`Manager` (vedi ricette).
+**"If I change a global variable in a process, does main see it?"** No. Each process has its own **copy** of memory. To get data back, **return** it (the right way), or use `multiprocessing.Value` / `Manager` (see the recipes).

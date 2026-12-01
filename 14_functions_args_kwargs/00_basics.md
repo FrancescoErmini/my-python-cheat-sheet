@@ -1,98 +1,98 @@
-# Funzioni, *args e **kwargs: il caso base
+# Functions, `*args` and `**kwargs`: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_functions.py`](00_recipes_functions.py).
+Start here. Once this is clear, move on to [`00_recipes_functions.py`](00_recipes_functions.py).
 
 ---
 
-## 1. L'idea: il cameriere che prende l'ordinazione
+## 1. The idea: the waiter taking an order
 
-- Il cliente dice: *"due pizze, una birra, un tiramisù"*. Il cameriere non sa in anticipo **quante** cose ordinerai: le scrive tutte una dopo l'altra su una **lista**. Questo è `*args`: tutti gli argomenti **posizionali** in più finiscono in una **tupla**.
-- Poi aggiungi: *"pizza senza cipolla, birra media, tavolo=7"*. Queste sono richieste **con un nome**: il cameriere le scrive come **"nome: valore"**. Questo è `**kwargs`: tutti gli argomenti **con nome** in più finiscono in un **dizionario**.
-- In cucina il cameriere fa il contrario: **svuota** la lista e il foglietto e passa tutto al cuoco. Questo è lo **spacchettamento** con `*` e `**` quando **chiami** una funzione.
+- The customer says: *"two pizzas, a beer, a tiramisu"*. The waiter doesn't know in advance **how many** things you'll order: they write them all down one after another on a **list**. That's `*args`: all extra **positional** arguments end up in a **tuple**.
+- Then you add: *"pizza without onion, medium beer, table=7"*. These are requests **with a name**: the waiter writes them as **"name: value"**. That's `**kwargs`: all extra **keyword** arguments end up in a **dict**.
+- In the kitchen the waiter does the opposite: they **unpack** the list and the note and pass everything to the cook. That's **unpacking** with `*` and `**` when you **call** a function.
 
-Regola d'oro: **nella `def` le stelle raccolgono, nella chiamata le stelle spacchettano.**
+Golden rule: **in the `def` the stars collect, in the call the stars unpack.**
 
-## 2. Le operazioni
-
-```python
-def ordina(*args, **kwargs):     # NELLA DEF: raccolgo
-    print(args)                  # tupla:  ('pizza', 'birra')
-    print(kwargs)                # dict:   {'tavolo': 7}
-
-ordina("pizza", "birra", tavolo=7)
-
-piatti = ["pizza", "birra"]
-extra = {"tavolo": 7}
-ordina(*piatti, **extra)         # NELLA CHIAMATA: spacchetto (uguale alla riga sopra)
-```
-
-L'ordine dei parametri in una `def` è **sempre** questo:
+## 2. The operations
 
 ```python
-def f(solo_pos, /, normale, *args, solo_nome, **kwargs): ...
-#     ^^^^^^^^^^^           ^^^^^  ^^^^^^^^^   ^^^^^^^^
-#     prima di /: solo      resto  dopo *args: resto con nome
-#     posizionale           posiz. solo per nome
+def order(*args, **kwargs):      # IN THE DEF: collect
+    print(args)                  # tuple: ('pizza', 'beer')
+    print(kwargs)                # dict:  {'table': 7}
+
+order("pizza", "beer", table=7)
+
+dishes = ["pizza", "beer"]
+extra = {"table": 7}
+order(*dishes, **extra)          # IN THE CALL: unpack (same as the line above)
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+The order of parameters in a `def` is **always** this:
 
-Il caso che ti chiedono davvero: **una funzione che inoltra tutto a un'altra** (wrapper, decoratore, sottoclasse).
+```python
+def f(pos_only, /, normal, *args, kw_only, **kwargs): ...
+#     ^^^^^^^^          ^^^^^  ^^^^^  ^^^^^^^   ^^^^^^^^
+#     before /:         rest   extra  after *args: rest by
+#     positional only          pos.   keyword only
+```
+
+## 3. The skeleton, always the same
+
+The case you actually need: **a function that forwards everything to another one** (wrapper, decorator, subclass).
 
 ```python
 import functools
 
 
-def ordina(piatto, quantita=1, *, tavolo):
-    return f"{quantita} x {piatto} al tavolo {tavolo}"
+def order(dish, quantity=1, *, table):
+    return f"{quantity} x {dish} for table {table}"
 
 
-def con_log(fn):
+def logged(fn):
     @functools.wraps(fn)
-    def wrapper(*args, **kwargs):              # 1. raccolgo TUTTO quello che arriva
-        print(f"chiamo {fn.__name__} args={args} kwargs={kwargs}")
-        return fn(*args, **kwargs)             # 2. lo ripasso IDENTICO, spacchettato
+    def wrapper(*args, **kwargs):              # 1. collect EVERYTHING that comes in
+        print(f"calling {fn.__name__} args={args} kwargs={kwargs}")
+        return fn(*args, **kwargs)             # 2. pass it on UNCHANGED, unpacked
     return wrapper
 
 
-ordina_loggato = con_log(ordina)
-print(ordina_loggato("pizza", 2, tavolo=7))
-print(ordina_loggato(piatto="birra", tavolo=3))
+logged_order = logged(order)
+print(logged_order("pizza", 2, table=7))
+print(logged_order(dish="beer", table=3))
 
-# spacchettare dati che hai già in una lista/dict
-riga = ("tiramisù", 1)
-opzioni = {"tavolo": 5}
-print(ordina(*riga, **opzioni))
+# unpack data you already have in a list / dict
+row = ("tiramisu", 1)
+options = {"table": 5}
+print(order(*row, **options))
 
-# funzione che accetta "quanti numeri vuoi"
-def somma(*numeri):
-    return sum(numeri)
+# a function that takes "as many numbers as you like"
+def total(*numbers):
+    return sum(numbers)
 
-print(somma(), somma(1, 2, 3), somma(*range(5)))
+print(total(), total(1, 2, 3), total(*range(5)))
 ```
 
-## 4. Cosa succede passo per passo
+## 4. What happens, step by step
 
-1. `ordina_loggato("pizza", 2, tavolo=7)` chiama `wrapper`.
-2. `wrapper` **raccoglie**: `args = ("pizza", 2)`, `kwargs = {"tavolo": 7}`. Non gli importa quali parametri abbia `ordina`.
-3. Stampa il log.
-4. `fn(*args, **kwargs)` **spacchetta**: diventa esattamente `ordina("pizza", 2, tavolo=7)`.
-5. `ordina` riceve i suoi parametri normali e restituisce la stringa, che il wrapper ritorna.
-6. Con `ordina(*riga, **opzioni)`: `*riga` diventa `"tiramisù", 1`, `**opzioni` diventa `tavolo=5`.
-7. `somma()` con zero argomenti: `numeri` è la tupla vuota `()`, e `sum(()) == 0`.
+1. `logged_order("pizza", 2, table=7)` calls `wrapper`.
+2. `wrapper` **collects**: `args = ("pizza", 2)`, `kwargs = {"table": 7}`. It doesn't care which parameters `order` has.
+3. It prints the log line.
+4. `fn(*args, **kwargs)` **unpacks**: it becomes exactly `order("pizza", 2, table=7)`.
+5. `order` receives its normal parameters and returns the string, which the wrapper returns.
+6. In `order(*row, **options)`: `*row` becomes `"tiramisu", 1`, `**options` becomes `table=5`.
+7. `total()` with no arguments: `numbers` is the empty tuple `()`, and `sum(()) == 0`.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**1. Cos'è `*` da solo nella `def`, tipo `def f(a, *, b)`? E `/`?**
-`*` da solo non raccoglie niente: dice "da qui in poi **solo per nome**". Quindi `f(1, b=2)` va bene, `f(1, 2)` dà `TypeError`. Serve per parametri che non vuoi confondere (`timeout=`, `force=True`).
-`/` è il contrario: "tutto **prima** di me è **solo posizionale**". `def f(a, /)` → `f(1)` sì, `f(a=1)` no. Lo vedi in `len(obj, /)`; serve a poter rinominare il parametro senza rompere chi chiama.
+**1. What is a bare `*` in a `def`, like `def f(a, *, b)`? And `/`?**
+A bare `*` collects nothing: it means "from here on, **keyword only**". So `f(1, b=2)` works and `f(1, 2)` raises `TypeError`. Use it for parameters that are easy to mix up (`timeout=`, `force=True`).
+`/` is the opposite: "everything **before** me is **positional only**". `def f(a, /)` → `f(1)` works, `f(a=1)` doesn't. You see it in `len(obj, /)`; it lets you rename the parameter without breaking callers.
 
-**2. `args` e `kwargs` sono parole speciali?**
-No. Speciali sono solo `*` e `**`. Potresti scrivere `*numeri`, `**opzioni`. `args`/`kwargs` è solo la convenzione, usala nei wrapper generici e usa nomi chiari altrove (`*numeri`).
+**2. Are `args` and `kwargs` special words?**
+No. Only `*` and `**` are special. You could write `*numbers`, `**options`. `args`/`kwargs` is just the convention: use it in generic wrappers and clearer names elsewhere.
 
-**3. Che errori si fanno di solito?**
-- `fn(args, kwargs)` invece di `fn(*args, **kwargs)` nel wrapper: passi **una tupla e un dict** come due argomenti, non i loro contenuti.
-- Ordine sbagliato nella chiamata: i posizionali vanno **prima** dei nominati: `f(x=1, 2)` è `SyntaxError`.
-- Stesso argomento due volte: `def f(a, **kw)` chiamata con `f(1, a=2)` → `TypeError: got multiple values for argument 'a'`.
-- `**` funziona solo con chiavi **stringa**: `f(**{1: "x"})` → `TypeError`.
-- Bonus: `def f(x, lista=[])` → la lista di default è **condivisa** tra le chiamate. Usa `lista=None` e poi `if lista is None: lista = []`.
+**3. What are the usual mistakes?**
+- `fn(args, kwargs)` instead of `fn(*args, **kwargs)` in a wrapper: you pass **a tuple and a dict** as two arguments, not their contents.
+- Wrong order in a call: positional arguments come **before** keyword ones: `f(x=1, 2)` is a `SyntaxError`.
+- Same argument twice: `def f(a, **kw)` called as `f(1, a=2)` → `TypeError: got multiple values for argument 'a'`.
+- `**` only works with **string** keys: `f(**{1: "x"})` → `TypeError`.
+- Bonus: `def f(x, items=[])` → the default list is **shared** across calls. Use `items=None` and then `if items is None: items = []`.

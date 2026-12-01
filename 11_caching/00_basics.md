@@ -1,79 +1,79 @@
-# Cache: il caso base
+# Caching: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_caching.py`](00_recipes_caching.py).
+Start here. Once this is clear, move on to [`00_recipes_caching.py`](00_recipes_caching.py).
 
-## 1. L'idea: il post-it sul frigo
+## 1. The idea: the sticky note on the fridge
 
-- Ti serve il numero della pizzeria. La prima volta lo **cerchi** su internet (lento).
-- Lo scrivi su un **post-it** attaccato al frigo (la cache).
-- Le volte dopo lo **leggi dal post-it** (velocissimo).
-- Il frigo ha spazio per pochi post-it: quando è pieno **butti quello che usi meno** (LRU).
-- Dopo un po' il numero può cambiare: il post-it ha una **data di scadenza** (TTL).
+- You need the pizzeria's phone number. The first time you **look it up** online (slow).
+- You write it on a **sticky note** on the fridge (the cache).
+- The next times you **read it from the note** (instant).
+- The fridge only has room for a few notes: when it's full you **throw away the one you use least** (LRU).
+- After a while the number may change: the note has an **expiry date** (TTL).
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
 cache = {}
-if chiave in cache:              # c'è il post-it? -> usa quello (HIT)
-    return cache[chiave]
-valore = calcolo_lento(chiave)   # no -> calcola (MISS)
-cache[chiave] = valore           # e scrivi il post-it
+if key in cache:                 # is there a note? -> use it (HIT)
+    return cache[key]
+value = slow_computation(key)    # no -> compute it (MISS)
+cache[key] = value               # and write the note
 
 from functools import lru_cache
-@lru_cache(maxsize=128)          # tutto quanto sopra, già pronto, con limite di posti
-def calcolo_lento(x): ...
+@lru_cache(maxsize=128)          # all of the above, ready-made, with a size limit
+def slow_computation(x): ...
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import time
 from functools import lru_cache
 
-# ---- MODO 1: a mano con un dict (lo schema "cache-aside")
+# ---- OPTION 1: by hand with a dict (the "cache-aside" pattern)
 cache = {}
 
 
-def profilo(user_id):
-    if user_id in cache:                       # 1. HIT: già calcolato
+def profile(user_id):
+    if user_id in cache:                       # 1. HIT: already computed
         return cache[user_id]
-    time.sleep(0.2)                            # 2. MISS: lavoro lento (DB, API)
-    valore = {"id": user_id, "nome": f"utente{user_id}"}
-    cache[user_id] = valore                    # 3. salva per la prossima volta
-    return valore
+    time.sleep(0.2)                            # 2. MISS: slow work (DB, API)
+    value = {"id": user_id, "name": f"user{user_id}"}
+    cache[user_id] = value                     # 3. store it for next time
+    return value
 
 
-# ---- MODO 2: lo stesso con lru_cache (e con un limite di elementi)
+# ---- OPTION 2: the same with lru_cache (and a size limit)
 @lru_cache(maxsize=100)
-def profilo_lru(user_id):
+def profile_lru(user_id):
     time.sleep(0.2)
-    return {"id": user_id, "nome": f"utente{user_id}"}
+    return {"id": user_id, "name": f"user{user_id}"}
 
 
-inizio = time.perf_counter()
+start = time.perf_counter()
 for uid in [1, 2, 1, 1, 2, 3]:
-    profilo(uid)
-print(f"dict: {time.perf_counter() - inizio:.1f}s")      # ~0.6s (3 miss), non 1.2s
+    profile(uid)
+print(f"dict: {time.perf_counter() - start:.1f}s")      # ~0.6s (3 misses), not 1.2s
 
-inizio = time.perf_counter()
+start = time.perf_counter()
 for uid in [1, 2, 1, 1, 2, 3]:
-    profilo_lru(uid)
-print(f"lru:  {time.perf_counter() - inizio:.1f}s")      # ~0.6s
-print(profilo_lru.cache_info())   # hits=3, misses=3
+    profile_lru(uid)
+print(f"lru:  {time.perf_counter() - start:.1f}s")      # ~0.6s
+print(profile_lru.cache_info())   # hits=3, misses=3
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `profilo(1)`: 1 non è nel dict (miss) → aspetta 0.2s → salva → restituisce.
-2. `profilo(2)`: miss → 0.2s.
-3. `profilo(1)` di nuovo: è nel dict (hit) → restituisce subito.
-4. Altri due hit (1 e 2), poi `profilo(3)`: miss → 0.2s.
-5. Totale: 3 calcoli lenti invece di 6. `lru_cache` fa lo stesso e tiene il conto in `cache_info()`.
+1. `profile(1)`: 1 isn't in the dict (miss) → wait 0.2s → store → return.
+2. `profile(2)`: miss → 0.2s.
+3. `profile(1)` again: it's in the dict (hit) → return immediately.
+4. Two more hits (1 and 2), then `profile(3)`: miss → 0.2s.
+5. Total: 3 slow computations instead of 6. `lru_cache` does the same and keeps count in `cache_info()`.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"LRU o TTL?"** LRU limita **quanti** elementi tieni (butta il meno usato di recente). TTL limita **per quanto tempo** (i dati scadono). Spesso si usano insieme (vedi `TTLCache` nelle ricette).
+**"LRU or TTL?"** LRU limits **how many** entries you keep (evicts the least recently used). TTL limits **for how long** (entries expire). They are often combined (see the TTL cache in the recipes).
 
-**"Cosa metto nella chiave?"** Tutto ciò che cambia il risultato: parametri, utente/tenant, lingua, versione. Se dimentichi l'utente nella chiave, rischi di mostrare i dati di un utente a un altro.
+**"What goes into the key?"** Everything that changes the result: parameters, user/tenant, language, version. If you forget the user in the key, you may show one user's data to another.
 
-**"Se 100 richieste uguali arrivano insieme e la cache è vuota?"** Tutte vedono il miss e fanno 100 chiamate lente (cache stampede). La soluzione è far fare la chiamata a **una sola** e far aspettare le altre: singleflight (vedi `SingleFlight` e `get_or_load` nelle ricette).
+**"What if 100 identical requests arrive together and the cache is empty?"** They all see a miss and make 100 slow calls (cache stampede). The fix is to let **only one** make the call while the others wait: singleflight (see the recipes).

@@ -1,82 +1,82 @@
-# File e I/O: il caso base
+# Files and I/O: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_files.py`](00_recipes_files.py).
+Start here. Once this is clear, move on to [`00_recipes_files.py`](00_recipes_files.py).
 
-## 1. L'idea: il quaderno in biblioteca
+## 1. The idea: a library notebook
 
-- Prendi un **quaderno** dallo scaffale (`open`), indicando se vuoi **leggerlo** (`"r"`), **riscriverlo da capo** (`"w"`) o **aggiungere in fondo** (`"a"`).
-- Leggi o scrivi.
-- Lo **rimetti a posto** (`close`). Il `with` lo rimette a posto da solo, anche se ti cade la penna (errore).
-- Il quaderno è scritto in una certa **lingua/alfabeto** (l'encoding): dichiarala sempre, `utf-8`.
-- Un quaderno di 10.000 pagine non lo leggi tutto d'un fiato: lo leggi **una pagina alla volta** (riga per riga).
+- You take a **notebook** off the shelf (`open`), saying whether you want to **read** it (`"r"`), **rewrite it from scratch** (`"w"`) or **add to the end** (`"a"`).
+- You read or write.
+- You **put it back** (`close`). `with` puts it back for you, even if you drop your pen (an error).
+- The notebook is written in a certain **alphabet** (the encoding): always state it, `utf-8`.
+- You don't read a 10,000-page notebook in one go: you read it **one page at a time** (line by line).
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
 from pathlib import Path
 
-p = Path("cartella") / "dati.txt"                # percorsi con pathlib (funziona su ogni OS)
-with p.open("w", encoding="utf-8") as f:          # "r" leggi, "w" sovrascrivi, "a" aggiungi
-    f.write("ciao\n")
+p = Path("folder") / "data.txt"                  # paths with pathlib (works on every OS)
+with p.open("w", encoding="utf-8") as f:          # "r" read, "w" overwrite, "a" append
+    f.write("hello\n")
 with p.open(encoding="utf-8") as f:
-    for riga in f:                               # riga per riga: poca memoria
-        print(riga.rstrip("\n"))
+    for line in f:                               # line by line: little memory
+        print(line.rstrip("\n"))
 
 import json
-json.dump(dati, f)                               # oggetto Python -> file JSON
-dati = json.load(f)                              # file JSON -> oggetto Python
+json.dump(data, f)                               # Python object -> JSON file
+data = json.load(f)                              # JSON file -> Python object
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import json
 import tempfile
 from pathlib import Path
 
-cartella = Path(tempfile.mkdtemp())              # nel tuo codice: Path("dati")
-cartella.mkdir(parents=True, exist_ok=True)      # crea la cartella se non c'è
+folder = Path(tempfile.mkdtemp())                # in your code: Path("data")
+folder.mkdir(parents=True, exist_ok=True)        # create the folder if missing
 
-# ---- TESTO: scrivi e leggi riga per riga
-testo = cartella / "note.txt"
-with testo.open("w", encoding="utf-8") as f:
-    f.write("prima riga\n")
-    f.write("seconda riga\n")
+# ---- TEXT: write, then read line by line
+notes = folder / "notes.txt"
+with notes.open("w", encoding="utf-8") as f:
+    f.write("first line\n")
+    f.write("second line\n")
 
-with testo.open(encoding="utf-8") as f:
-    for numero, riga in enumerate(f, 1):
-        print(numero, riga.rstrip("\n"))
+with notes.open(encoding="utf-8") as f:
+    for number, line in enumerate(f, 1):
+        print(number, line.rstrip("\n"))
 
-# ---- JSON: salva e ricarica strutture Python
-config = {"host": "localhost", "porta": 8080, "debug": True}
-file_json = cartella / "config.json"
-with file_json.open("w", encoding="utf-8") as f:
+# ---- JSON: save and reload Python structures
+config = {"host": "localhost", "port": 8080, "debug": True}
+json_file = folder / "config.json"
+with json_file.open("w", encoding="utf-8") as f:
     json.dump(config, f, indent=2)
 
-with file_json.open(encoding="utf-8") as f:
-    caricato = json.load(f)
-print(caricato["porta"])                           # 8080
+with json_file.open(encoding="utf-8") as f:
+    loaded = json.load(f)
+print(loaded["port"])                            # 8080
 
-# ---- gestire il file mancante
+# ---- handling a missing file
 try:
-    with (cartella / "non_esiste.json").open(encoding="utf-8") as f:
+    with (folder / "missing.json").open(encoding="utf-8") as f:
         json.load(f)
 except FileNotFoundError:
-    print("file mancante: uso i valori di default")
+    print("file missing: using defaults")
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `Path(...) / "note.txt"` costruisce il percorso (senza toccare il disco).
-2. `open("w")` crea il file (o lo **svuota** se esiste); `write` scrive; all'uscita dal `with` il file viene chiuso e salvato.
-3. `open()` senza modalità legge; il `for` restituisce **una riga alla volta**, con `\n` in fondo (per questo `rstrip`).
-4. `json.dump` trasforma il dict in testo JSON nel file; `json.load` fa il contrario.
-5. Aprire un file che non c'è solleva `FileNotFoundError`: lo gestisci con try/except.
+1. `Path(...) / "notes.txt"` builds the path (without touching the disk).
+2. `open("w")` creates the file (or **empties** it if it exists); `write` writes; leaving the `with` block closes and saves the file.
+3. `open()` with no mode reads; the `for` loop yields **one line at a time**, with `\n` at the end (hence `rstrip`).
+4. `json.dump` turns the dict into JSON text in the file; `json.load` does the reverse.
+5. Opening a file that doesn't exist raises `FileNotFoundError`: handle it with try/except.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"`json.load` o `json.loads`?"** `load`/`dump` lavorano su un **file** aperto; `loads`/`dumps` (con la "s" di *string*) lavorano su una **stringa**.
+**"`json.load` or `json.loads`?"** `load`/`dump` work on an open **file**; `loads`/`dumps` (the "s" stands for *string*) work on a **string**.
 
-**"Perché `encoding="utf-8"` ogni volta?"** Senza, Python usa l'encoding del sistema operativo (su Windows spesso non è UTF-8) e le lettere accentate si rompono.
+**"Why `encoding="utf-8"` every time?"** Without it Python uses the OS default encoding (often not UTF-8 on Windows) and accented characters break.
 
-**"Come leggo un file enorme?"** Mai `f.read()` o `f.readlines()`: caricano tutto in memoria. Usa `for riga in f:` (riga per riga) o un generatore (vedi `04_generators_iterators`).
+**"How do I read a huge file?"** Never `f.read()` or `f.readlines()`: they load everything into memory. Use `for line in f:` (line by line) or a generator (see `04_generators_iterators`).

@@ -1,97 +1,97 @@
-# Design pattern: il caso base
+# Design patterns: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_design_patterns.py`](00_recipes_design_patterns.py).
+Start here. Once this is clear, move on to [`00_recipes_design_patterns.py`](00_recipes_design_patterns.py).
 
-Quasi tutti i pattern chiesti nei colloqui nascono da **un'idea sola**: dipendere da un'interfaccia, non da una classe concreta. Questo è il caso base.
+Most common design patterns grow out of **one idea**: depend on an interface, not on a concrete class. This is the base case.
 
-## 1. L'idea: la presa elettrica
+## 1. The idea: the power socket
 
-- La tua lampada non sa **chi** produce la corrente (centrale, pannelli solari, generatore). Sa solo che si attacca a una **presa** standard.
-- La presa è l'**interfaccia** (in Python un `Protocol`): "qualunque cosa che dia corrente in questo formato".
-- Puoi cambiare fornitore senza toccare la lampada: basta che rispetti la presa.
-- Se un apparecchio ha la spina americana usi un **adattatore** (Adapter).
-- Chi attacca la spina alla presa è chi monta l'impianto, non la lampada: è la **Dependency Injection**.
+- Your lamp doesn't know **who** produces the electricity (power plant, solar panels, generator). It only knows it plugs into a standard **socket**.
+- The socket is the **interface** (in Python, a `Protocol`): "anything that supplies power in this format".
+- You can switch supplier without touching the lamp, as long as it respects the socket.
+- If a device has a foreign plug, you use an **adapter** (Adapter).
+- Whoever plugs the lamp into the socket is the electrician, not the lamp: that's **Dependency Injection**.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
-class Presa(Protocol):                  # 1. l'interfaccia: cosa serve, non chi lo fa
-    def corrente(self) -> int: ...
+class Socket(Protocol):                 # 1. the interface: what is needed, not who provides it
+    def power(self) -> int: ...
 
-class Lampada:
-    def __init__(self, fonte: Presa):   # 2. la dipendenza arriva da FUORI (iniezione)
-        self.fonte = fonte
+class Lamp:
+    def __init__(self, source: Socket): # 2. the dependency comes from OUTSIDE (injection)
+        self.source = source
 
-Lampada(Centrale())                     # 3. chi crea l'oggetto sceglie l'implementazione
+Lamp(PowerPlant())                      # 3. whoever builds the object picks the implementation
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 from typing import Protocol
 
 
-# ---- 1. L'INTERFACCIA: cosa mi serve
-class Notificatore(Protocol):
-    def invia(self, a: str, testo: str) -> str: ...
+# ---- 1. THE INTERFACE: what I need
+class Notifier(Protocol):
+    def send(self, to: str, text: str) -> str: ...
 
 
-# ---- 2. LE IMPLEMENTAZIONI: chi lo fa (intercambiabili)
+# ---- 2. THE IMPLEMENTATIONS: who does it (interchangeable)
 class Email:
-    def invia(self, a: str, testo: str) -> str:
-        return f"email a {a}: {testo}"
+    def send(self, to: str, text: str) -> str:
+        return f"email to {to}: {text}"
 
 
 class Sms:
-    def invia(self, a: str, testo: str) -> str:
-        return f"sms a {a}: {testo}"
+    def send(self, to: str, text: str) -> str:
+        return f"sms to {to}: {text}"
 
 
-class Finto:                                   # per i test: niente rete
+class FakeNotifier:                            # for tests: no network
     def __init__(self):
-        self.inviati = []
+        self.sent = []
 
-    def invia(self, a: str, testo: str) -> str:
-        self.inviati.append((a, testo))
+    def send(self, to: str, text: str) -> str:
+        self.sent.append((to, text))
         return "ok"
 
 
-# ---- 3. LA LOGICA: usa l'interfaccia, riceve l'implementazione dall'esterno
-class ServizioOrdini:
-    def __init__(self, notificatore: Notificatore):   # dependency injection
-        self.notificatore = notificatore
+# ---- 3. THE LOGIC: uses the interface, receives the implementation from outside
+class OrderService:
+    def __init__(self, notifier: Notifier):    # dependency injection
+        self.notifier = notifier
 
-    def conferma(self, cliente: str, ordine: int) -> str:
-        return self.notificatore.invia(cliente, f"ordine {ordine} confermato")
-
-
-# ---- 4. IL MONTAGGIO: un solo punto decide quale implementazione usare
-CANALI = {"email": Email, "sms": Sms}          # factory / registry
-
-def crea_servizio(canale: str) -> ServizioOrdini:
-    return ServizioOrdini(CANALI[canale]())
+    def confirm(self, customer: str, order: int) -> str:
+        return self.notifier.send(customer, f"order {order} confirmed")
 
 
-print(crea_servizio("email").conferma("ann", 1))
-print(crea_servizio("sms").conferma("bob", 2))
+# ---- 4. THE WIRING: one single place decides which implementation to use
+CHANNELS = {"email": Email, "sms": Sms}         # factory / registry
 
-finto = Finto()
-ServizioOrdini(finto).conferma("zoe", 3)       # test senza inviare niente
-print(finto.inviati)                           # [('zoe', 'ordine 3 confermato')]
+def build_service(channel: str) -> OrderService:
+    return OrderService(CHANNELS[channel]())
+
+
+print(build_service("email").confirm("ann", 1))
+print(build_service("sms").confirm("bob", 2))
+
+fake = FakeNotifier()
+OrderService(fake).confirm("zoe", 3)           # test without sending anything
+print(fake.sent)                               # [('zoe', 'order 3 confirmed')]
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `Notificatore` dice solo "serve un metodo `invia(a, testo)`".
-2. `Email`, `Sms`, `Finto` lo implementano, ognuno a modo suo.
-3. `ServizioOrdini` **non crea** il notificatore: lo riceve nel costruttore e chiama solo `invia`.
-4. `crea_servizio` legge la configurazione ("email" o "sms") e monta il pezzo giusto.
-5. Nel test passi `Finto`: stessa logica, nessun messaggio vero, e puoi controllare cosa è stato "inviato".
+1. `Notifier` only says "a `send(to, text)` method is required".
+2. `Email`, `Sms` and `FakeNotifier` implement it, each in its own way.
+3. `OrderService` **does not create** the notifier: it receives it in the constructor and only calls `send`.
+4. `build_service` reads the configuration ("email" or "sms") and plugs in the right piece.
+5. In a test you pass `FakeNotifier`: same logic, no real message, and you can check what was "sent".
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Che cosa c'è di sbagliato nel creare `Email()` dentro `ServizioOrdini`?"** Il servizio resta legato per sempre a Email: per usare gli SMS o per testarlo devi modificarlo. Ricevendolo da fuori, cambi pezzo senza toccare la logica.
+**"What's wrong with creating `Email()` inside `OrderService`?"** The service stays tied to Email forever: to use SMS or to test it you have to modify it. Receiving it from outside, you swap the piece without touching the logic.
 
-**"Questo è Strategy, Adapter, Factory o DI?"** Tutti insieme. **DI**: il notificatore arriva da fuori. **Strategy**: email o sms sono strategie intercambiabili. **Factory**: `crea_servizio` sceglie e crea. **Adapter**: se una libreria avesse `send_message()` invece di `invia()`, scrivi una piccola classe che traduce.
+**"Is this Strategy, Adapter, Factory or DI?"** All of them together. **DI**: the notifier comes from outside. **Strategy**: email or SMS are interchangeable strategies. **Factory**: `build_service` chooses and creates. **Adapter**: if a library had `send_message()` instead of `send()`, you'd write a small class that translates.
 
-**"Serve un framework per la Dependency Injection?"** No. Passare l'oggetto nel costruttore **è** la dependency injection.
+**"Do I need a framework for Dependency Injection?"** No. Passing the object into the constructor **is** dependency injection.

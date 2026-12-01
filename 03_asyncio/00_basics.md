@@ -1,65 +1,65 @@
-# Asyncio: il caso base
+# Asyncio: the basics
 
-Parti da qui. Quando hai capito questo, passa a [`00_recipes_asyncio.py`](00_recipes_asyncio.py).
+Start here. Once this is clear, move on to [`00_recipes_asyncio.py`](00_recipes_asyncio.py).
 
-## 1. L'idea: un cameriere solo, tanti tavoli
+## 1. The idea: one waiter, many tables
 
-- Un ristorante con **un solo cameriere** (un solo thread).
-- Prende l'ordine al tavolo 1 e lo passa in cucina. **Non resta lì ad aspettare** il piatto: va al tavolo 2, poi al 3.
-- Quando un piatto è pronto, torna a quel tavolo e lo serve.
-- `await` = "qui devo aspettare: intanto vai a servire altri tavoli".
+- A restaurant with **a single waiter** (a single thread).
+- They take the order at table 1 and pass it to the kitchen. They **don't stand there waiting** for the dish: they go to table 2, then 3.
+- When a dish is ready, they go back to that table and serve it.
+- `await` = "I have to wait here: meanwhile, go serve other tables".
 
-Un cameriere serve 100 tavoli perché quasi tutto il tempo è **attesa** (cucina, rete). Se invece dovesse **cucinare lui** (calcolo CPU), tutti gli altri tavoli resterebbero fermi.
+One waiter can serve 100 tables because almost all the time is **waiting** (kitchen, network). If the waiter had to **cook** (CPU work), every other table would be stuck.
 
-## 2. Le operazioni
+## 2. The operations
 
 ```python
 import asyncio
 
-async def f():                 # una "coroutine": una funzione che può mettersi in pausa
-    await asyncio.sleep(1)     # pausa: intanto il loop esegue altre coroutine
+async def f():                 # a "coroutine": a function that can pause itself
+    await asyncio.sleep(1)     # pause: meanwhile the loop runs other coroutines
     return "ok"
 
-risultati = await asyncio.gather(f(), f(), f())   # lancia tutte INSIEME e aspetta tutte
-asyncio.run(main())                               # avvia il "cameriere" (event loop) dal codice normale
+results = await asyncio.gather(f(), f(), f())   # start them all TOGETHER and wait for all
+asyncio.run(main())                             # start the "waiter" (event loop) from normal code
 ```
 
-## 3. Lo scheletro, sempre lo stesso
+## 3. The skeleton, always the same
 
 ```python
 import asyncio
 import time
 
 
-async def scarica(id):
-    await asyncio.sleep(0.5)          # <-- qui la chiamata vera: await client.get(url)
-    return f"dati-{id}"
+async def download(id):
+    await asyncio.sleep(0.5)          # <-- the real call goes here: await client.get(url)
+    return f"data-{id}"
 
 
 async def main():
-    # tutte insieme: ~0.5s in totale, non 10 x 0.5s
-    risultati = await asyncio.gather(*(scarica(i) for i in range(10)))
-    print(risultati)
+    # all together: ~0.5s in total, not 10 x 0.5s
+    results = await asyncio.gather(*(download(i) for i in range(10)))
+    print(results)
 
 
-inizio = time.perf_counter()
-asyncio.run(main())                   # punto di ingresso: una volta sola
-print(f"{time.perf_counter() - inizio:.1f}s")   # ~0.5s
+start = time.perf_counter()
+asyncio.run(main())                   # entry point: once
+print(f"{time.perf_counter() - start:.1f}s")   # ~0.5s
 ```
 
-## 4. Cosa succede, passo per passo
+## 4. What happens, step by step
 
-1. `asyncio.run(main())` crea l'event loop (il cameriere) ed esegue `main`.
-2. `gather` crea 10 coroutine `scarica` e le avvia tutte.
-3. La prima arriva a `await asyncio.sleep(0.5)`: si mette in pausa e il loop passa alla seconda, e così via.
-4. In un istante tutte e 10 sono "in attesa" contemporaneamente.
-5. Dopo 0.5s si risvegliano, restituiscono il risultato; `gather` li raccoglie **nell'ordine** in cui le hai lanciate.
-6. `main` stampa e `asyncio.run` chiude il loop.
+1. `asyncio.run(main())` creates the event loop (the waiter) and runs `main`.
+2. `gather` creates 10 `download` coroutines and starts them all.
+3. The first reaches `await asyncio.sleep(0.5)`: it pauses and the loop moves on to the second, and so on.
+4. In an instant all 10 are "waiting" at the same time.
+5. After 0.5s they wake up and return; `gather` collects the results **in the order** you started them.
+6. `main` prints and `asyncio.run` closes the loop.
 
-## Le 3 domande che di solito confondono
+## The 3 questions that usually cause confusion
 
-**"Se chiamo `scarica(1)` senza await cosa succede?"** Niente: ottieni un oggetto coroutine che non è mai stato eseguito (e un warning). Una coroutine parte solo con `await`, `gather` o `create_task`.
+**"What happens if I call `download(1)` without await?"** Nothing: you get a coroutine object that never ran (and a warning). A coroutine only runs through `await`, `gather` or `create_task`.
 
-**"Posso usare `requests` o `time.sleep` dentro `async def`?"** No: sono **bloccanti** e fermano il cameriere, quindi tutti i tavoli. Usa librerie async (`httpx.AsyncClient`, `asyncio.sleep`) oppure `await asyncio.to_thread(funzione_bloccante, ...)`.
+**"Can I use `requests` or `time.sleep` inside `async def`?"** No: they are **blocking** and stop the waiter, and therefore every table. Use async libraries (`httpx.AsyncClient`, `asyncio.sleep`) or `await asyncio.to_thread(blocking_function, ...)`.
 
-**"Asyncio è parallelo?"** No, è **concorrente**: un solo thread che non resta mai fermo ad aspettare. Velocizza l'attesa (rete), non i calcoli. Per i calcoli: processi.
+**"Is asyncio parallel?"** No, it is **concurrent**: one thread that never sits idle waiting. It speeds up waiting (network), not computation. For computation: processes.
