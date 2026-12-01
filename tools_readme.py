@@ -13,6 +13,7 @@ titles = {
  "10_resilience": ("Resilience", "retry/backoff, circuit breaker, rate limiting, idempotency"),
  "11_caching": ("Caching", "LRU, TTL, singleflight"),
  "12_io_files": ("Files & I/O", "pathlib, JSON, CSV, streaming large files"),
+ "14_funzioni_args_kwargs": ("Funzioni: *args / **kwargs", "raccogliere e spacchettare argomenti, /, *, keyword-only, inoltro nei wrapper"),
  "13_ai_llm_specific": ("AI / LLM specific", "only where AI is the point: gateway, structured output, tool calling"),
 }
 def parse(p):

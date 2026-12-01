@@ -42,6 +42,7 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 - [10. Resilience](#10-resilience): retry/backoff, circuit breaker, rate limiting, idempotency
 - [11. Caching](#11-caching): LRU, TTL, singleflight
 - [12. Files & I/O](#12-files--io): pathlib, JSON, CSV, streaming large files
+- [14. Funzioni: *args / **kwargs](#14-funzioni-args--kwargs): raccogliere e spacchettare argomenti, /, *, keyword-only, inoltro nei wrapper
 - [13. AI / LLM specific](#13-ai--llm-specific): only where AI is the point: gateway, structured output, tool calling
 
 ## 01. Threading
@@ -217,6 +218,17 @@ Approfondimenti (`approfondimenti/`):
 |---|---|---|
 | pathlib, reading/writing text, JSON, CSV safely | Path + with + utf-8. Write temp, then replace. | [`01_files_json_csv_pathlib.py`](12_io_files/approfondimenti/01_files_json_csv_pathlib.py) |
 | streaming large files (JSON Lines) | Stream, don't load. Lazy evaluation. | [`02_stream_large_files.py`](12_io_files/approfondimenti/02_stream_large_files.py) |
+
+## 14. Funzioni: *args / **kwargs
+
+**Parti da qui:** [caso base](14_funzioni_args_kwargs/00_caso_base.md) (spiegazione semplice + scheletro)
+
+**Menu casi d'uso:** [`00_ricette_funzioni.py`](14_funzioni_args_kwargs/00_ricette_funzioni.py) (12 casi, tabella in [14_funzioni_args_kwargs/README.md](14_funzioni_args_kwargs/README.md))
+
+Approfondimenti (`approfondimenti/`):
+
+| Subtopic | Memory hook | File |
+|---|---|---|
 
 ## 13. AI / LLM specific
 
