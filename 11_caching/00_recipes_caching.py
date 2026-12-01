@@ -1,34 +1,34 @@
 """
-RICETTE CACHE - memoizzare, limitare, far scadere, evitare chiamate doppie
-===========================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 11_caching/00_recipes_caching.py`
+CACHING RECIPES - memoise, bound, expire, avoid duplicate calls
+===============================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 11_caching/00_recipes_caching.py`
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. CACHE SEMPLICI
+1. SIMPLE CACHES
 
-  - fibonacci()                            funzione PURA (stesso input -> stesso output) chiamata spesso con gli stessi argomenti, pochi input distinti (ricorsione, DP).
-  - configurazione()                       memoizzare ma con un numero MASSIMO di elementi.
-  - LRUCache                               ti chiedono di implementare una LRU cache "a mano" (classico da colloquio) o ti serve get/put espliciti.
-  - TTLCache                               i dati diventano vecchi dopo un po' (prezzi, token, profili): serve scadenza + capacità massima, usata da più thread.
-  - cache_con_ttl()                        vuoi un decoratore @cache_con_ttl(60) su una funzione.
+  - fibonacci()                            a PURE function (same input -> same output) called often with the same arguments, few distinct inputs (recursion, DP).
+  - load_config()                          memoising, but with a MAXIMUM number of entries.
+  - LRUCache                               you need to implement an LRU cache "by hand" (a classic exercise) or you need explicit get/put.
+  - TTLCache                               data goes stale after a while (prices, tokens, profiles): you need expiry + a maximum size, used by several threads.
+  - ttl_cache()                            you want a @ttl_cache(60) decorator on a function.
 
-2. CACHE STAMPEDE: TANTE RICHIESTE UGUALI INSIEME
+2. CACHE STAMPEDE: MANY IDENTICAL REQUESTS AT ONCE
 
-  - SingleFlight                           alla scadenza della cache arrivano 100 richieste per la stessa chiave e partono 100 chiamate costose (cache stampede).
-  - get_or_load()                          lo schema completo "cache-aside" thread-safe: leggi dalla cache, se manca carica UNA volta sola e salva.
-  - SingleFlightAsync                      lo stesso problema di stampede ma in codice asyncio.
+  - SingleFlight                           when a cache entry expires, 100 requests arrive for the same key and fire 100 expensive calls (cache stampede).
+  - get_or_load()                          the complete thread-safe "cache-aside" pattern: read from the cache, on a miss load ONCE and store.
+  - AsyncSingleFlight                      the same stampede problem, but in asyncio code.
 
-3. ALTRI CASI TIPICI
+3. OTHER COMMON CASES
 
-  - chiave_cache()                         costruire la chiave di cache per chiamate con molti parametri (utente/tenant, modello, prompt, temperatura, lingua...).
-  - Repo                                   devi mettere in cache il risultato di un METODO (per istanza).
-  - CacheConNegativi                       molte richieste per chiavi che NON esistono (utente inesistente) martellano il DB a ogni miss.
-  - invalida_prefisso()                    un dato cambia e devi togliere dalla cache tutte le voci collegate (es. tutte le chiavi "utente:42:*").
-  - cache_async_ttl()                      memoizzare una funzione ASYNC (lru_cache non funziona: cacherebbe la coroutine) con scadenza e senza chiamate doppie concorrenti.
-  - cache_su_disco()                       risultati costosi da conservare tra un'esecuzione e l'altra (embedding, risposte API in sviluppo).
+  - cache_key()                            building a cache key for calls with many parameters (user/tenant, model, prompt, temperature, language...).
+  - Repo                                   you need to cache the result of a METHOD (per instance).
+  - NegativeCache                          many requests for keys that DON'T exist (missing user) hammer the DB on every miss.
+  - invalidate_prefix()                    some data changes and you must drop every related cache entry (e.g. all keys "user:42:*").
+  - async_ttl_cache()                      memoising an ASYNC function (lru_cache doesn't work: it would cache the coroutine) with expiry and no duplicate concurrent calls.
+  - disk_cache()                           expensive results to keep between runs (embeddings, API responses during development).
 <!-- /INDEX -->
 """
 import asyncio
@@ -42,108 +42,108 @@ from typing import Any
 
 
 # =============================================================================
-# 1. CACHE SEMPLICI
+# 1. SIMPLE CACHES
 # =============================================================================
 @functools.cache
 def fibonacci(n: int) -> int:
     """
-    USE WHEN:   funzione PURA (stesso input -> stesso output) chiamata spesso
-                con gli stessi argomenti, pochi input distinti (ricorsione, DP).
-    WHAT IT DOES:functools.cache (= lru_cache(maxsize=None)): memo illimitata.
-    WATCH OUT:  cresce senza limiti; argomenti hashable; non usare su metodi
-                (trattiene self) né su funzioni async (cacherebbe la coroutine).
+    USE WHEN:     a PURE function (same input -> same output) called often with
+                  the same arguments, few distinct inputs (recursion, DP).
+    WHAT IT DOES: functools.cache (= lru_cache(maxsize=None)): unbounded memo.
+    WATCH OUT:    grows without limit; arguments must be hashable; don't use it on methods
+                  (it keeps self alive) or async functions (it would cache the coroutine).
     """
     return n if n < 2 else fibonacci(n - 1) + fibonacci(n - 2)
 
 
 @functools.lru_cache(maxsize=256)
-def configurazione(nome: str) -> dict:
+def load_config(name: str) -> dict:
     """
-    USE WHEN:   memoizzare ma con un numero MASSIMO di elementi.
-    WHAT IT DOES:lru_cache(maxsize=N): quando è piena butta il meno usato di recente;
-                .cache_info() per hit/miss, .cache_clear() per svuotare.
-    WATCH OUT:  limita il NUMERO di voci, non i byte. Thread-safe per l'uso base.
+    USE WHEN:     memoising, but with a MAXIMUM number of entries.
+    WHAT IT DOES: lru_cache(maxsize=N): when full it evicts the least recently used;
+                  .cache_info() for hits/misses, .cache_clear() to empty it.
+    WATCH OUT:    it limits the NUMBER of entries, not bytes. Thread-safe for basic use.
     """
     time.sleep(0.05)
-    return {"nome": nome}
+    return {"name": name}
 
 
 class LRUCache:
     """
-    USE WHEN:   ti chiedono di implementare una LRU cache "a mano" (classico da colloquio)
-                o ti serve get/put espliciti.
-    WHAT IT DOES:OrderedDict: get sposta in fondo (move_to_end = usato ora);
-                put oltre capacità toglie il primo (popitem(last=False)). O(1).
-    WATCH OUT:  non thread-safe: aggiungi un lock se più thread la usano.
+    USE WHEN:     you need to implement an LRU cache "by hand" (a classic exercise)
+                  or you need explicit get/put.
+    WHAT IT DOES: OrderedDict: get moves the key to the end (move_to_end = just used);
+                  put over capacity drops the first one (popitem(last=False)). O(1).
+    WATCH OUT:    not thread-safe: add a lock if several threads use it.
     """
 
-    def __init__(self, capacita: int) -> None:
-        self.capacita = capacita
-        self.dati: OrderedDict = OrderedDict()
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.data: OrderedDict = OrderedDict()
 
     def get(self, k, default=None):
-        if k not in self.dati:
+        if k not in self.data:
             return default
-        self.dati.move_to_end(k)
-        return self.dati[k]
+        self.data.move_to_end(k)
+        return self.data[k]
 
     def put(self, k, v) -> None:
-        self.dati[k] = v
-        self.dati.move_to_end(k)
-        if len(self.dati) > self.capacita:
-            self.dati.popitem(last=False)
+        self.data[k] = v
+        self.data.move_to_end(k)
+        if len(self.data) > self.capacity:
+            self.data.popitem(last=False)
 
 
 class TTLCache:
     """
-    USE WHEN:   i dati diventano vecchi dopo un po' (prezzi, token, profili):
-                serve scadenza + capacità massima, usata da più thread.
-    WHAT IT DOES:LRU + scadenza per voce (timestamp monotonic) + lock.
-    WATCH OUT:  scadenza "pigra" (controllata alla lettura). Libreria: cachetools.TTLCache
-                (non thread-safe da sola).
+    USE WHEN:     data goes stale after a while (prices, tokens, profiles):
+                  you need expiry + a maximum size, used by several threads.
+    WHAT IT DOES: LRU + per-entry expiry (monotonic timestamp) + a lock.
+    WATCH OUT:    "lazy" expiry (checked on read). Library: cachetools.TTLCache
+                  (not thread-safe on its own).
     """
 
-    def __init__(self, capacita: int, ttl: float) -> None:
-        self.capacita, self.ttl = capacita, ttl
-        self.dati: OrderedDict = OrderedDict()
+    def __init__(self, capacity: int, ttl: float) -> None:
+        self.capacity, self.ttl = capacity, ttl
+        self.data: OrderedDict = OrderedDict()
         self.lock = threading.Lock()
 
     def get(self, k, default=None):
         with self.lock:
-            voce = self.dati.get(k)
-            if voce is None:
+            entry = self.data.get(k)
+            if entry is None:
                 return default
-            scade, v = voce
-            if time.monotonic() >= scade:
-                del self.dati[k]
+            expires, v = entry
+            if time.monotonic() >= expires:
+                del self.data[k]
                 return default
-            self.dati.move_to_end(k)
+            self.data.move_to_end(k)
             return v
 
     def put(self, k, v) -> None:
         with self.lock:
-            self.dati[k] = (time.monotonic() + self.ttl, v)
-            self.dati.move_to_end(k)
-            while len(self.dati) > self.capacita:
-                self.dati.popitem(last=False)
+            self.data[k] = (time.monotonic() + self.ttl, v)
+            self.data.move_to_end(k)
+            while len(self.data) > self.capacity:
+                self.data.popitem(last=False)
 
 
-def cache_con_ttl(ttl: float, maxsize: int = 128):
+def ttl_cache(ttl: float, maxsize: int = 128):
     """
-    USE WHEN:   vuoi un decoratore @cache_con_ttl(60) su una funzione.
-    WHAT IT DOES:usa TTLCache con chiave = (args, kwargs ordinati).
-    WATCH OUT:  chiavi hashable; aggiungi utente/tenant alla chiave se i dati
-                dipendono da chi chiama.
+    USE WHEN:     you want a @ttl_cache(60) decorator on a function.
+    WHAT IT DOES: uses TTLCache with key = (args, sorted kwargs).
+    WATCH OUT:    keys must be hashable; add the user/tenant to the key if the data
+                  depends on who is calling.
     """
     def deco(fn):
         c = TTLCache(maxsize, ttl)
-        mancante = object()
+        missing = object()
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             k = (args, tuple(sorted(kwargs.items())))
-            v = c.get(k, mancante)
-            if v is mancante:
+            v = c.get(k, missing)
+            if v is missing:
                 v = fn(*args, **kwargs)
                 c.put(k, v)
             return v
@@ -153,28 +153,28 @@ def cache_con_ttl(ttl: float, maxsize: int = 128):
 
 
 # =============================================================================
-# 2. CACHE STAMPEDE: TANTE RICHIESTE UGUALI INSIEME
+# 2. CACHE STAMPEDE: MANY IDENTICAL REQUESTS AT ONCE
 # =============================================================================
 class SingleFlight:
     """
-    USE WHEN:   alla scadenza della cache arrivano 100 richieste per la stessa
-                chiave e partono 100 chiamate costose (cache stampede).
-    WHAT IT DOES:il primo thread per chiave esegue la chiamata; gli altri aspettano
-                lo stesso Future e ricevono lo stesso risultato (o errore).
-    WATCH OUT:  rimuovi la chiave a fine chiamata, anche in caso di errore.
-                Tra più processi/pod serve un lock distribuito (Redis SET NX).
+    USE WHEN:     when a cache entry expires, 100 requests arrive for the same key
+                  and fire 100 expensive calls (cache stampede).
+    WHAT IT DOES: the first thread per key makes the call; the others wait on the
+                  same Future and receive the same result (or error).
+    WATCH OUT:    remove the key when the call ends, even on error.
+                  Across processes/pods you need a distributed lock (Redis SET NX).
     """
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.in_volo: dict[Any, Future] = {}
+        self.in_flight: dict[Any, Future] = {}
 
-    def esegui(self, chiave, fn: Callable[[], Any]) -> Any:
+    def run(self, key, fn: Callable[[], Any]) -> Any:
         with self.lock:
-            fut = self.in_volo.get(chiave)
+            fut = self.in_flight.get(key)
             leader = fut is None
             if leader:
-                fut = self.in_volo[chiave] = Future()
+                fut = self.in_flight[key] = Future()
         if leader:
             try:
                 fut.set_result(fn())
@@ -182,258 +182,250 @@ class SingleFlight:
                 fut.set_exception(e)
             finally:
                 with self.lock:
-                    del self.in_volo[chiave]
+                    del self.in_flight[key]
         return fut.result()
 
 
-def get_or_load(cache: TTLCache, sf: SingleFlight, chiave, carica: Callable[[], Any]) -> Any:
+def get_or_load(cache: TTLCache, sf: SingleFlight, key, load: Callable[[], Any]) -> Any:
     """
-    USE WHEN:   lo schema completo "cache-aside" thread-safe: leggi dalla cache,
-                se manca carica UNA volta sola e salva.
-    WHAT IT DOES:TTLCache.get -> se miss SingleFlight.esegui(carica) -> put.
-    WATCH OUT:  questo è il pattern da scrivere se chiedono "cache per chiamate LLM/API".
+    USE WHEN:     the complete thread-safe "cache-aside" pattern: read from the cache,
+                  on a miss load ONCE and store.
+    WHAT IT DOES: TTLCache.get -> on a miss SingleFlight.run(load) -> put.
+    WATCH OUT:    this is the pattern to reach for when caching expensive API/LLM calls.
     """
-    mancante = object()
-    v = cache.get(chiave, mancante)
-    if v is mancante:
-        v = sf.esegui(chiave, carica)
-        cache.put(chiave, v)
+    missing = object()
+    v = cache.get(key, missing)
+    if v is missing:
+        v = sf.run(key, load)
+        cache.put(key, v)
     return v
 
 
-class SingleFlightAsync:
+class AsyncSingleFlight:
     """
-    USE WHEN:   lo stesso problema di stampede ma in codice asyncio.
-    WHAT IT DOES:dict chiave -> Task; gli altri fanno await dello stesso Task
-                (asyncio.shield: se un chiamante viene cancellato, il lavoro continua).
-    WATCH OUT:  nessun await tra il controllo e l'inserimento nel dict.
+    USE WHEN:     the same stampede problem, but in asyncio code.
+    WHAT IT DOES: dict key -> Task; the others await the same Task
+                  (asyncio.shield: if one caller is cancelled, the work continues).
+    WATCH OUT:    no await between the check and the insert into the dict.
     """
 
     def __init__(self) -> None:
-        self.in_volo: dict[Any, asyncio.Task] = {}
+        self.in_flight: dict[Any, asyncio.Task] = {}
 
-    async def esegui(self, chiave, fn: Callable[[], Any]) -> Any:
-        if chiave not in self.in_volo:
+    async def run(self, key, fn: Callable[[], Any]) -> Any:
+        if key not in self.in_flight:
             task = asyncio.create_task(fn())
-            self.in_volo[chiave] = task
-            task.add_done_callback(lambda _: self.in_volo.pop(chiave, None))
-        return await asyncio.shield(self.in_volo[chiave])
+            self.in_flight[key] = task
+            task.add_done_callback(lambda _: self.in_flight.pop(key, None))
+        return await asyncio.shield(self.in_flight[key])
 
 
 # =============================================================================
-# 3. ALTRI CASI TIPICI
+# 3. OTHER COMMON CASES
 # =============================================================================
-def chiave_cache(*parti: Any, **parametri: Any) -> str:
+def cache_key(*parts: Any, **params: Any) -> str:
     """
-    USE WHEN:   costruire la chiave di cache per chiamate con molti parametri
-                (utente/tenant, modello, prompt, temperatura, lingua...).
-    WHAT IT DOES:JSON con chiavi ordinate -> sha256: stessa richiesta = stessa chiave,
-                lunghezza fissa.
-    WATCH OUT:  includi TUTTO ciò che cambia il risultato (tenant e permessi
-                compresi) o rischi di mostrare dati di un utente a un altro.
+    USE WHEN:     building a cache key for calls with many parameters
+                  (user/tenant, model, prompt, temperature, language...).
+    WHAT IT DOES: JSON with sorted keys -> sha256: same request = same key,
+                  fixed length.
+    WATCH OUT:    include EVERYTHING that changes the result (tenant and permissions
+                  too) or you risk showing one user's data to another.
     """
     import hashlib
     import json
-    grezzo = json.dumps({"p": parti, "k": parametri}, sort_keys=True, default=str)
-    return hashlib.sha256(grezzo.encode()).hexdigest()
+    raw = json.dumps({"p": parts, "k": params}, sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 class Repo:
     """
-    USE WHEN:   devi mettere in cache il risultato di un METODO (per istanza).
-    WHAT IT DOES:@functools.cached_property per attributi costosi senza argomenti;
-                un dict self._cache per metodi con argomenti (vedi cerca()).
-    WATCH OUT:  @lru_cache sui metodi tiene vive le istanze (self nella chiave):
-                memory leak.
+    USE WHEN:     you need to cache the result of a METHOD (per instance).
+    WHAT IT DOES: @functools.cached_property for expensive attributes with no arguments;
+                  a self._cache dict for methods with arguments (see search()).
+    WATCH OUT:    @lru_cache on methods keeps instances alive (self is in the key):
+                  memory leak.
     """
 
-    def __init__(self, nome: str) -> None:
-        self.nome = nome
+    def __init__(self, name: str) -> None:
+        self.name = name
         self._cache: dict = {}
 
     @functools.cached_property
-    def statistiche(self) -> dict:
-        """
-        USE WHEN:   un attributo costoso da calcolare, una volta per ISTANZA.
-        WHAT IT DOES:functools.cached_property: calcolato al primo accesso, poi salvato
-                    nell'istanza.
-        WATCH OUT:  non usare @lru_cache sui metodi: tiene vive le istanze (self è
-                    nella chiave) -> memory leak. Per metodi con argomenti usa un dict
-                    nell'istanza (vedi cerca()).
-        """
+    def stats(self) -> dict:
         time.sleep(0.05)
-        return {"righe": 42}
+        return {"rows": 42}
 
-    def cerca(self, q: str) -> str:
-        if q not in self._cache:              # cache per istanza, muore con l'oggetto
-            self._cache[q] = f"{self.nome}:{q}"
+    def search(self, q: str) -> str:
+        if q not in self._cache:              # per-instance cache, dies with the object
+            self._cache[q] = f"{self.name}:{q}"
         return self._cache[q]
 
 
-class CacheConNegativi(TTLCache):
+class NegativeCache(TTLCache):
     """
-    USE WHEN:   molte richieste per chiavi che NON esistono (utente inesistente)
-                martellano il DB a ogni miss.
-    WHAT IT DOES:salva anche il "non trovato" (un sentinel) con TTL più breve.
-    WATCH OUT:  TTL corto per i negativi: l'elemento potrebbe essere creato a breve.
+    USE WHEN:     many requests for keys that DON'T exist (missing user)
+                  hammer the DB on every miss.
+    WHAT IT DOES: also stores "not found" (a sentinel) with a shorter TTL.
+    WATCH OUT:    keep the negative TTL short: the item might be created soon.
     """
-    NON_TROVATO = object()
+    NOT_FOUND = object()
 
-    def __init__(self, capacita: int, ttl: float, ttl_negativi: float) -> None:
-        super().__init__(capacita, ttl)
-        self.negativi = TTLCache(capacita, ttl_negativi)
+    def __init__(self, capacity: int, ttl: float, negative_ttl: float) -> None:
+        super().__init__(capacity, ttl)
+        self.negatives = TTLCache(capacity, negative_ttl)
 
-    def get_or_load(self, k, carica: Callable[[], Any]) -> Any:
+    def get_or_load(self, k, load: Callable[[], Any]) -> Any:
         if (v := self.get(k)) is not None:
             return v
-        if self.negativi.get(k) is self.NON_TROVATO:
+        if self.negatives.get(k) is self.NOT_FOUND:
             return None
-        v = carica()
+        v = load()
         if v is None:
-            self.negativi.put(k, self.NON_TROVATO)
+            self.negatives.put(k, self.NOT_FOUND)
         else:
             self.put(k, v)
         return v
 
 
-def invalida_prefisso(cache: TTLCache, prefisso: str) -> int:
+def invalidate_prefix(cache: TTLCache, prefix: str) -> int:
     """
-    USE WHEN:   un dato cambia e devi togliere dalla cache tutte le voci collegate
-                (es. tutte le chiavi "utente:42:*").
-    WHAT IT DOES:rimuove le chiavi stringa che iniziano con il prefisso; restituisce quante.
-    WATCH OUT:  O(n) sulle chiavi; con Redis usa SCAN + DEL o tag/versioni nella chiave.
-                Alternativa: "versione" nella chiave (utente:42:v7) e incrementarla.
+    USE WHEN:     some data changes and you must drop every related cache entry
+                  (e.g. all keys "user:42:*").
+    WHAT IT DOES: removes string keys starting with the prefix; returns how many.
+    WATCH OUT:    O(n) over the keys; with Redis use SCAN + DEL or tags/versions in the key.
+                  Alternative: a "version" in the key (user:42:v7) that you bump.
     """
     with cache.lock:
-        da_togliere = [k for k in cache.dati if isinstance(k, str) and k.startswith(prefisso)]
-        for k in da_togliere:
-            del cache.dati[k]
-    return len(da_togliere)
+        to_remove = [k for k in cache.data if isinstance(k, str) and k.startswith(prefix)]
+        for k in to_remove:
+            del cache.data[k]
+    return len(to_remove)
 
 
-def cache_async_ttl(ttl: float):
+def async_ttl_cache(ttl: float):
     """
-    USE WHEN:   memoizzare una funzione ASYNC (lru_cache non funziona: cacherebbe
-                la coroutine) con scadenza e senza chiamate doppie concorrenti.
-    WHAT IT DOES:dict chiave -> (scadenza, Task): le richieste concorrenti aspettano
-                lo stesso Task; dopo il TTL si ricalcola; i Task falliti vengono rimossi.
-    WATCH OUT:  vive in un solo event loop.
+    USE WHEN:     memoising an ASYNC function (lru_cache doesn't work: it would cache
+                  the coroutine) with expiry and no duplicate concurrent calls.
+    WHAT IT DOES: dict key -> (expiry, Task): concurrent requests await the same
+                  Task; after the TTL it recomputes; failed Tasks are removed.
+    WATCH OUT:    it lives in a single event loop.
     """
     def deco(fn):
-        voci: dict = {}
+        entries: dict = {}
 
         @functools.wraps(fn)
         async def wrapper(*args):
-            ora = time.monotonic()
-            voce = voci.get(args)
-            if voce is None or voce[0] < ora:
+            now = time.monotonic()
+            entry = entries.get(args)
+            if entry is None or entry[0] < now:
                 task = asyncio.ensure_future(fn(*args))
-                voci[args] = (ora + ttl, task)
-                task.add_done_callback(lambda t: voci.pop(args, None) if t.exception() else None)
-            return await asyncio.shield(voci[args][1])
+                entries[args] = (now + ttl, task)
+                task.add_done_callback(lambda t: entries.pop(args, None) if t.exception() else None)
+            return await asyncio.shield(entries[args][1])
         return wrapper
     return deco
 
 
-def cache_su_disco(path: str, chiave: str, calcola: Callable[[], Any]) -> Any:
+def disk_cache(path: str, key: str, compute: Callable[[], Any]) -> Any:
     """
-    USE WHEN:   risultati costosi da conservare tra un'esecuzione e l'altra
-                (embedding, risposte API in sviluppo).
-    WHAT IT DOES:shelve (dict persistente su file, valori pickle): legge se c'è,
-                altrimenti calcola e salva.
-    WATCH OUT:  non thread/process-safe; per condividere tra processi usa SQLite o Redis.
+    USE WHEN:     expensive results to keep between runs
+                  (embeddings, API responses during development).
+    WHAT IT DOES: shelve (a persistent dict on disk, pickled values): reads if present,
+                  otherwise computes and stores.
+    WATCH OUT:    not thread/process-safe; to share between processes use SQLite or Redis.
     """
     import shelve
     with shelve.open(path) as db:
-        if chiave not in db:
-            db[chiave] = calcola()
-        return db[chiave]
+        if key not in db:
+            db[key] = compute()
+        return db[key]
 
 
 # =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
-    inizio = time.perf_counter()
-    print(f"fibonacci(200) = {str(fibonacci(200))[:15]}... in {time.perf_counter() - inizio:.4f}s")
-    [configurazione(n) for n in ("a", "b", "a", "a")]
-    print("lru_cache:", configurazione.cache_info())
+    start = time.perf_counter()
+    print(f"fibonacci(200) = {str(fibonacci(200))[:15]}... in {time.perf_counter() - start:.4f}s")
+    [load_config(n) for n in ("a", "b", "a", "a")]
+    print("lru_cache:", load_config.cache_info())
     lru = LRUCache(2)
     lru.put("a", 1); lru.put("b", 2); lru.get("a"); lru.put("c", 3)
-    print("LRUCache chiavi:", list(lru.dati))
+    print("LRUCache keys:", list(lru.data))
     tc = TTLCache(10, 0.1)
     tc.put("x", 1)
     print("TTLCache:", tc.get("x"), end=" -> ")
     time.sleep(0.12)
-    print(tc.get("x", "scaduto"))
+    print(tc.get("x", "expired"))
 
     n = {"c": 0}
 
-    @cache_con_ttl(ttl=0.1)
-    def prezzo(sku: str) -> float:
+    @ttl_cache(ttl=0.1)
+    def price(sku: str) -> float:
         n["c"] += 1
         return 9.99
-    prezzo("a"); prezzo("a"); time.sleep(0.12); prezzo("a")
-    print("cache_con_ttl: chiamate reali", n["c"])
+    price("a"); price("a"); time.sleep(0.12); price("a")
+    print("ttl_cache: real calls", n["c"])
 
     n["c"] = 0
 
-    def lenta():
+    def slow():
         n["c"] += 1
         time.sleep(0.1)
         return "v"
     cache, sf = TTLCache(100, 60), SingleFlight()
     with ThreadPoolExecutor(20) as pool:
-        list(pool.map(lambda _: get_or_load(cache, sf, "k", lenta), range(20)))
-    print("get_or_load: 20 thread ->", n["c"], "chiamata reale")
+        list(pool.map(lambda _: get_or_load(cache, sf, "k", slow), range(20)))
+    print("get_or_load: 20 threads ->", n["c"], "real call")
 
     async def demo_async():
-        sfa, c = SingleFlightAsync(), {"n": 0}
+        sfa, c = AsyncSingleFlight(), {"n": 0}
 
-        async def lenta_async():
+        async def slow_async():
             c["n"] += 1
             await asyncio.sleep(0.1)
             return "v"
-        await asyncio.gather(*(sfa.esegui("k", lenta_async) for _ in range(20)))
+        await asyncio.gather(*(sfa.run("k", slow_async) for _ in range(20)))
         return c["n"]
-    print("SingleFlightAsync: 20 coroutine ->", asyncio.run(demo_async()), "chiamata reale")
+    print("AsyncSingleFlight: 20 coroutines ->", asyncio.run(demo_async()), "real call")
 
-    print("chiave_cache:", chiave_cache("tenant-a", "riassumi", modello="m1", temperatura=0)[:16],
-          "== stessa?", chiave_cache("tenant-a", "riassumi", temperatura=0, modello="m1") ==
-          chiave_cache("tenant-a", "riassumi", modello="m1", temperatura=0))
+    print("cache_key:", cache_key("tenant-a", "summarise", model="m1", temperature=0)[:16],
+          "== same?", cache_key("tenant-a", "summarise", temperature=0, model="m1") ==
+          cache_key("tenant-a", "summarise", model="m1", temperature=0))
     r = Repo("r1")
-    inizio = time.perf_counter()
-    r.statistiche; r.statistiche
-    print(f"cached_property: 2 accessi in {time.perf_counter() - inizio:.2f}s, cerca: {r.cerca('x')}")
+    start = time.perf_counter()
+    r.stats; r.stats
+    print(f"cached_property: 2 accesses in {time.perf_counter() - start:.2f}s, search: {r.search('x')}")
     n["c"] = 0
 
-    def utente_inesistente():
+    def missing_user():
         n["c"] += 1
         return None
-    cn = CacheConNegativi(10, 60, 1)
-    [cn.get_or_load("utente:999", utente_inesistente) for _ in range(5)]
-    print("CacheConNegativi: 5 richieste per chiave inesistente ->", n["c"], "query al DB")
+    nc = NegativeCache(10, 60, 1)
+    [nc.get_or_load("user:999", missing_user) for _ in range(5)]
+    print("NegativeCache: 5 requests for a missing key ->", n["c"], "DB query")
     tc2 = TTLCache(10, 60)
-    for k in ("utente:42:profilo", "utente:42:ordini", "utente:7:profilo"):
+    for k in ("user:42:profile", "user:42:orders", "user:7:profile"):
         tc2.put(k, 1)
-    print("invalida_prefisso:", invalida_prefisso(tc2, "utente:42:"), "rimosse, restano", list(tc2.dati))
+    print("invalidate_prefix:", invalidate_prefix(tc2, "user:42:"), "removed, remaining", list(tc2.data))
 
-    async def demo_cache_async():
-        conta = {"n": 0}
+    async def demo_async_cache():
+        count = {"n": 0}
 
-        @cache_async_ttl(ttl=0.1)
-        async def meteo(citta: str) -> str:
-            conta["n"] += 1
+        @async_ttl_cache(ttl=0.1)
+        async def weather(city: str) -> str:
+            count["n"] += 1
             await asyncio.sleep(0.05)
-            return f"sole a {citta}"
-        await asyncio.gather(*(meteo("Roma") for _ in range(10)))
-        await meteo("Roma")
+            return f"sunny in {city}"
+        await asyncio.gather(*(weather("Rome") for _ in range(10)))
+        await weather("Rome")
         await asyncio.sleep(0.15)
-        await meteo("Roma")
-        return conta["n"]
-    print("cache_async_ttl: 12 chiamate (1 dopo TTL) ->", asyncio.run(demo_cache_async()), "reali")
+        await weather("Rome")
+        return count["n"]
+    print("async_ttl_cache: 12 calls (1 after TTL) ->", asyncio.run(demo_async_cache()), "real")
     import tempfile
     import os
     db_path = os.path.join(tempfile.mkdtemp(), "cache")
-    cache_su_disco(db_path, "k", lambda: "calcolato")
-    print("cache_su_disco:", cache_su_disco(db_path, "k", lambda: "NON ricalcolato"))
+    disk_cache(db_path, "k", lambda: "computed")
+    print("disk_cache:", disk_cache(db_path, "k", lambda: "NOT recomputed"))

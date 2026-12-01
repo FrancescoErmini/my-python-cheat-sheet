@@ -8,47 +8,47 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. RIPROVARE**
+**1. RETRYING**
 
 | Use when… | Function |
 |---|---|
-| ti serve il retry più semplice possibile, scritto in 30 secondi. | [`retry_semplice()`](00_recipes_resilience.py#L63) |
-| devi decidere SE riprovare un errore. | [`e_temporaneo()`](00_recipes_resilience.py#L78) |
-| vuoi aggiungere il retry a più funzioni con @retry_decorator(...). | [`retry_decorator()`](00_recipes_resilience.py#L90) |
-| retry in codice asyncio, con un tempo massimo complessivo. | [`async retry_async()`](00_recipes_resilience.py#L115) |
+| you need the simplest possible retry, written in 30 seconds. | [`simple_retry()`](00_recipes_resilience.py#L63) |
+| deciding WHETHER an error should be retried. | [`is_transient()`](00_recipes_resilience.py#L78) |
+| you want to add retry to several functions with @retry_decorator(...). | [`retry_decorator()`](00_recipes_resilience.py#L90) |
+| retry in asyncio code, with an overall time limit. | [`async retry_async()`](00_recipes_resilience.py#L115) |
 
-**2. PROTEGGERSI DA UN SERVIZIO CHE NON FUNZIONA**
+**2. PROTECTING YOURSELF FROM A FAILING SERVICE**
 
 | Use when… | Function |
 |---|---|
-| un servizio esterno è giù e non vuoi continuare a martellarlo (né far aspettare gli utenti a ogni richiesta). | [`CircuitBreaker`](00_recipes_resilience.py#L136) |
-| hai alternative (provider secondario, cache, valore di default) se la fonte principale fallisce. | [`con_fallback()`](00_recipes_resilience.py#L169) |
-| una funzione sincrona senza parametro timeout può bloccarsi. | [`con_timeout_sync()`](00_recipes_resilience.py#L185) |
-| un servizio lento non deve consumare TUTTI i thread/connessioni dell'applicazione (isolamento delle risorse). | [`Bulkhead`](00_recipes_resilience.py#L201) |
+| an external service is down and you don't want to keep hammering it (or make users wait on every request). | [`CircuitBreaker`](00_recipes_resilience.py#L136) |
+| you have alternatives (secondary provider, cache, default value) if the main source fails. | [`with_fallback()`](00_recipes_resilience.py#L169) |
+| a synchronous function with no timeout parameter might hang. | [`sync_timeout()`](00_recipes_resilience.py#L185) |
+| one slow service must not consume ALL of the application's threads/connections (resource isolation). | [`Bulkhead`](00_recipes_resilience.py#L201) |
 
 **3. RATE LIMITING**
 
 | Use when… | Function |
 |---|---|
-| limite "N richieste al secondo/minuto" con burst ammessi. | [`TokenBucket`](00_recipes_resilience.py#L225) |
-| limite RIGOROSO "mai più di N richieste in qualunque finestra di T secondi". | [`SlidingWindow`](00_recipes_resilience.py#L262) |
-| ogni utente/API key/tenant ha il suo limite separato. | [`RateLimiterPerUtente`](00_recipes_resilience.py#L285) |
+| an "N requests per second/minute" limit that allows bursts. | [`TokenBucket`](00_recipes_resilience.py#L225) |
+| a STRICT limit: "never more than N requests in any T-second window". | [`SlidingWindow`](00_recipes_resilience.py#L262) |
+| each user / API key / tenant has its own separate limit. | [`PerUserRateLimiter`](00_recipes_resilience.py#L285) |
 
-**4. NON FARE DUE VOLTE LA STESSA OPERAZIONE**
-
-| Use when… | Function |
-|---|---|
-| il client può ripetere una richiesta (retry, doppio click) e l'operazione non deve essere eseguita due volte (pagamento, report). | [`Idempotenza`](00_recipes_resilience.py#L307) |
-
-**5. COMBINAZIONI E PATTERN AVANZATI**
+**4. NEVER DO THE SAME OPERATION TWICE**
 
 | Use when… | Function |
 |---|---|
-| il pacchetto completo per una chiamata esterna: retry sugli errori temporanei, circuit breaker per non martellare un servizio giù, fallback se proprio non va. | [`chiamata_resiliente()`](00_recipes_resilience.py#L339) |
-| latenza di coda (p99) alta: ogni tanto una richiesta è lentissima e vuoi tagliare i tempi peggiori. | [`richiesta_hedged()`](00_recipes_resilience.py#L365) |
-| una richiesta attraversa più passi/servizi e il tempo TOTALE è limitato (es. 2s per tutta la richiesta HTTP). | [`Scadenza`](00_recipes_resilience.py#L391) |
-| meglio un dato vecchio che un errore (raccomandazioni, prezzi indicativi). | [`degrada_con_grazia()`](00_recipes_resilience.py#L411) |
-| endpoint /health o readiness: verificare in parallelo che DB, cache, API esterne rispondano. | [`health_check()`](00_recipes_resilience.py#L428) |
+| the client may repeat a request (retry, double click) and the operation must not run twice (payment, report). | [`Idempotency`](00_recipes_resilience.py#L307) |
+
+**5. COMBINATIONS AND ADVANCED PATTERNS**
+
+| Use when… | Function |
+|---|---|
+| the full package for an external call: retry on transient errors, a circuit breaker so a dead service isn't hammered, a fallback if nothing works. | [`resilient_call()`](00_recipes_resilience.py#L339) |
+| high tail latency (p99): every now and then a request is very slow and you want to cut the worst cases. | [`hedged_request()`](00_recipes_resilience.py#L365) |
+| a request goes through several steps/services and the TOTAL time is limited (e.g. 2s for the whole HTTP request). | [`Deadline`](00_recipes_resilience.py#L391) |
+| stale data is better than an error (recommendations, indicative prices). | [`degrade_gracefully()`](00_recipes_resilience.py#L411) |
+| a /health or readiness endpoint: check in parallel that the DB, cache and external APIs respond. | [`health_check()`](00_recipes_resilience.py#L428) |
 
 ## Deep dives
 

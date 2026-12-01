@@ -1,38 +1,38 @@
 """
-RICETTE FUNZIONI - *args, **kwargs, spacchettamento, firme dei parametri
-========================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 14_funzioni_args_kwargs/00_recipes_functions.py`
+FUNCTION RECIPES - *args, **kwargs, unpacking, parameter kinds
+==============================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 14_functions_args_kwargs/00_recipes_functions.py`
 
-Regola d'oro: nella def le stelle RACCOLGONO, nella chiamata SPACCHETTANO.
-Ordine:       def f(solo_pos, /, normale, *args, solo_nome, **kwargs)
+Golden rule: in the def the stars COLLECT, in the call they UNPACK.
+Order:       def f(pos_only, /, normal, *args, kw_only, **kwargs)
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. RACCOGLIERE ARGOMENTI
+1. COLLECTING ARGUMENTS
 
-  - somma()                                la funzione deve accettare "quanti argomenti vuoi" dello stesso tipo.
-  - crea_utente()                          oltre ai campi obbligatori vuoi accettare opzioni libere con nome.
-  - log()                                  mischi un parametro fisso, un numero variabile di valori e un'opzione (come print).
+  - total()                                the function should accept "as many arguments as you like" of the same kind.
+  - create_user()                          besides the required fields you want to accept free-form named options.
+  - log()                                  mixing a fixed parameter, a variable number of values and an option (like print).
 
-2. SPACCHETTARE NELLA CHIAMATA
+2. UNPACKING AT CALL TIME
 
-  - spacchetta_lista_e_dict()              hai già gli argomenti in una lista/tupla e/o in un dict (da config, JSON, riga CSV).
-  - unisci_dict_e_liste()                  devi fondere configurazioni (default + override) o concatenare sequenze.
+  - unpack_list_and_dict()                 you already have the arguments in a list/tuple and/or a dict (config, JSON, CSV row).
+  - merge_dicts_and_lists()                merging configurations (defaults + overrides) or concatenating sequences.
 
-3. CONTROLLARE COME SI CHIAMA LA FUNZIONE
+3. CONTROLLING HOW A FUNCTION IS CALLED
 
-  - trasferisci()                          parametri facili da confondere o flag booleani: vuoi OBBLIGARE a scriverne il nome.
-  - distanza()                             il nome del parametro non ha significato per chi chiama e vuoi poterlo rinominare.
-  - default_mutabile()                     un parametro ha come default una lista/dict/set.
+  - transfer()                             parameters that are easy to mix up, or boolean flags: you want to FORCE callers to name them.
+  - distance()                             the parameter names mean nothing to callers and you want to be free to rename them.
+  - mutable_default()                      a parameter has a list/dict/set as its default.
 
-4. INOLTRARE ARGOMENTI (wrapper, sottoclassi, callback)
+4. FORWARDING ARGUMENTS (wrappers, subclasses, callbacks)
 
-  - inoltra()                              scrivi un wrapper/decoratore che deve funzionare con QUALSIASI firma.
-  - Figlia                                 una sottoclasse aggiunge un parametro e deve passare il resto al genitore.
-  - chiama_dopo()                          devi passare una funzione CON i suoi argomenti a qualcuno che la chiamerà dopo (thread, pool.submit, callback, retry).
-  - filtra_kwargs()                        hai un dict grande (config) e la funzione accetta solo alcune di quelle chiavi.
+  - forward()                              writing a wrapper/decorator that must work with ANY signature.
+  - Child                                  a subclass adds a parameter and must pass the rest to its parent.
+  - call_later()                           you must hand a function WITH its arguments to something that calls it later (thread, pool.submit, callback, retry).
+  - filter_kwargs()                        you have a big dict (config) and the function only accepts some of its keys.
 <!-- /INDEX -->
 """
 import functools
@@ -42,106 +42,106 @@ from typing import Any
 
 
 # =============================================================================
-# 1. RACCOGLIERE ARGOMENTI
+# 1. COLLECTING ARGUMENTS
 # =============================================================================
-def somma(*numeri: float) -> float:
+def total(*numbers: float) -> float:
     """
-    USE WHEN:   la funzione deve accettare "quanti argomenti vuoi" dello stesso tipo.
-    WHAT IT DOES:*numeri raccoglie tutti i posizionali in una TUPLA (vuota se non ne passi).
-    WATCH OUT:  chi ha già una lista deve chiamare somma(*lista), non somma(lista).
+    USE WHEN:     the function should accept "as many arguments as you like" of the same kind.
+    WHAT IT DOES: *numbers collects every positional argument into a TUPLE (empty if none).
+    WATCH OUT:    callers holding a list must call total(*lst), not total(lst).
     """
-    return sum(numeri)
+    return sum(numbers)
 
 
-def crea_utente(nome: str, **attributi: Any) -> dict:
+def create_user(name: str, **attributes: Any) -> dict:
     """
-    USE WHEN:   oltre ai campi obbligatori vuoi accettare opzioni libere con nome.
-    WHAT IT DOES:**attributi raccoglie i keyword extra in un DICT e li fonde con i fissi.
-    WATCH OUT:  nessun controllo sui nomi: un refuso (emial=) passa in silenzio.
-                Se le opzioni sono note, meglio parametri espliciti o una dataclass.
+    USE WHEN:     besides the required fields you want to accept free-form named options.
+    WHAT IT DOES: **attributes collects extra keyword arguments into a DICT and merges them.
+    WATCH OUT:    no name checking: a typo (emial=) passes silently.
+                  If the options are known, prefer explicit parameters or a dataclass.
     """
-    return {"nome": nome, **attributi}
+    return {"name": name, **attributes}
 
 
-def log(livello: str, *messaggi: str, sep: str = " ") -> str:
+def log(level: str, *messages: str, sep: str = " ") -> str:
     """
-    USE WHEN:   mischi un parametro fisso, un numero variabile di valori e un'opzione (come print).
-    WHAT IT DOES:tutto ciò che viene DOPO *messaggi è automaticamente keyword-only (sep=).
-    WATCH OUT:  log("INFO", "a", " ") NON imposta sep: finisce in messaggi.
+    USE WHEN:     mixing a fixed parameter, a variable number of values and an option (like print).
+    WHAT IT DOES: everything AFTER *messages is automatically keyword-only (sep=).
+    WATCH OUT:    log("INFO", "a", " ") does NOT set sep: " " ends up in messages.
     """
-    return f"[{livello}] " + sep.join(messaggi)
+    return f"[{level}] " + sep.join(messages)
 
 
 # =============================================================================
-# 2. SPACCHETTARE NELLA CHIAMATA
+# 2. UNPACKING AT CALL TIME
 # =============================================================================
-def spacchetta_lista_e_dict() -> str:
+def unpack_list_and_dict() -> str:
     """
-    USE WHEN:   hai già gli argomenti in una lista/tupla e/o in un dict (da config, JSON, riga CSV).
-    WHAT IT DOES:f(*sequenza, **mappa) equivale a scrivere a mano tutti gli argomenti.
-    WATCH OUT:  le chiavi del dict devono essere stringhe e nomi di parametri esistenti.
+    USE WHEN:     you already have the arguments in a list/tuple and/or a dict (config, JSON, CSV row).
+    WHAT IT DOES: f(*sequence, **mapping) is the same as writing every argument by hand.
+    WATCH OUT:    dict keys must be strings and existing parameter names.
     """
-    def connetti(host, porta, *, timeout=5):
-        return f"{host}:{porta} t={timeout}"
+    def connect(host, port, *, timeout=5):
+        return f"{host}:{port} t={timeout}"
     pos = ("db.local", 5432)
-    opzioni = {"timeout": 10}
-    return connetti(*pos, **opzioni)
+    options = {"timeout": 10}
+    return connect(*pos, **options)
 
 
-def unisci_dict_e_liste() -> tuple:
+def merge_dicts_and_lists() -> tuple:
     """
-    USE WHEN:   devi fondere configurazioni (default + override) o concatenare sequenze.
-    WHAT IT DOES:{**a, **b} (vince l'ultimo), [*a, *b]; primo, *resto = seq per dividere.
-    WATCH OUT:  copia SUPERFICIALE: dentro restano gli stessi oggetti annidati.
+    USE WHEN:     merging configurations (defaults + overrides) or concatenating sequences.
+    WHAT IT DOES: {**a, **b} (the last one wins), [*a, *b]; first, *rest = seq to split.
+    WATCH OUT:    SHALLOW copy: nested objects are still shared.
     """
-    default = {"timeout": 5, "retry": 3}
-    override = {"timeout": 30}
-    config = {**default, **override}
-    primo, *resto = [1, 2, 3, 4]
-    return config, [*resto, *"ab"], primo
+    defaults = {"timeout": 5, "retries": 3}
+    overrides = {"timeout": 30}
+    config = {**defaults, **overrides}
+    first, *rest = [1, 2, 3, 4]
+    return config, [*rest, *"ab"], first
 
 
 # =============================================================================
-# 3. CONTROLLARE COME SI CHIAMA LA FUNZIONE
+# 3. CONTROLLING HOW A FUNCTION IS CALLED
 # =============================================================================
-def trasferisci(importo: float, *, da: str, a: str, forza: bool = False) -> str:
+def transfer(amount: float, *, source: str, target: str, force: bool = False) -> str:
     """
-    USE WHEN:   parametri facili da confondere o flag booleani: vuoi OBBLIGARE a scriverne il nome.
-    WHAT IT DOES:il * da solo rende keyword-only tutto ciò che segue: trasferisci(10, da="A", a="B").
-    WATCH OUT:  trasferisci(10, "A", "B") -> TypeError. È voluto: chiamate leggibili.
+    USE WHEN:     parameters that are easy to mix up, or boolean flags: you want to FORCE callers to name them.
+    WHAT IT DOES: a bare * makes everything after it keyword-only: transfer(10, source="A", target="B").
+    WATCH OUT:    transfer(10, "A", "B") -> TypeError. That's intended: readable calls.
     """
-    return f"{importo} da {da} a {a}" + (" (forzato)" if forza else "")
+    return f"{amount} from {source} to {target}" + (" (forced)" if force else "")
 
 
-def distanza(x: float, y: float, /) -> float:
+def distance(x: float, y: float, /) -> float:
     """
-    USE WHEN:   il nome del parametro non ha significato per chi chiama e vuoi poterlo rinominare.
-    WHAT IT DOES:tutto prima di / è solo posizionale: distanza(3, 4) sì, distanza(x=3, y=4) no.
-    WATCH OUT:  permette anche f(a, /, **kw) con kw che contiene una chiave "a" senza conflitti.
+    USE WHEN:     the parameter names mean nothing to callers and you want to be free to rename them.
+    WHAT IT DOES: everything before / is positional-only: distance(3, 4) works, distance(x=3, y=4) doesn't.
+    WATCH OUT:    it also allows f(a, /, **kw) where kw contains a key "a" without conflict.
     """
     return (x * x + y * y) ** 0.5
 
 
-def default_mutabile(elemento: Any, lista: list | None = None) -> list:
+def mutable_default(item: Any, items: list | None = None) -> list:
     """
-    USE WHEN:   un parametro ha come default una lista/dict/set.
-    WHAT IT DOES:usa None come default e crea l'oggetto nuovo dentro la funzione.
-    WATCH OUT:  def f(x, lista=[]) crea la lista UNA volta: viene condivisa tra tutte le chiamate.
+    USE WHEN:     a parameter has a list/dict/set as its default.
+    WHAT IT DOES: uses None as the default and creates a fresh object inside the function.
+    WATCH OUT:    def f(x, items=[]) creates the list ONCE: it's shared by every call.
     """
-    if lista is None:
-        lista = []
-    lista.append(elemento)
-    return lista
+    if items is None:
+        items = []
+    items.append(item)
+    return items
 
 
 # =============================================================================
-# 4. INOLTRARE ARGOMENTI (wrapper, sottoclassi, callback)
+# 4. FORWARDING ARGUMENTS (wrappers, subclasses, callbacks)
 # =============================================================================
-def inoltra(fn: Callable) -> Callable:
+def forward(fn: Callable) -> Callable:
     """
-    USE WHEN:   scrivi un wrapper/decoratore che deve funzionare con QUALSIASI firma.
-    WHAT IT DOES:raccoglie con (*args, **kwargs) e ripassa identico con fn(*args, **kwargs).
-    WATCH OUT:  fn(args, kwargs) senza stelle passa una tupla e un dict come 2 argomenti.
+    USE WHEN:     writing a wrapper/decorator that must work with ANY signature.
+    WHAT IT DOES: collects with (*args, **kwargs) and passes them on unchanged with fn(*args, **kwargs).
+    WATCH OUT:    fn(args, kwargs) without stars passes a tuple and a dict as 2 arguments.
     """
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
@@ -151,56 +151,56 @@ def inoltra(fn: Callable) -> Callable:
 
 
 class Base:
-    def __init__(self, nome: str, *, debug: bool = False):
-        self.nome, self.debug = nome, debug
+    def __init__(self, name: str, *, debug: bool = False):
+        self.name, self.debug = name, debug
 
 
-class Figlia(Base):
+class Child(Base):
     """
-    USE WHEN:   una sottoclasse aggiunge un parametro e deve passare il resto al genitore.
-    WHAT IT DOES:prende il suo parametro e inoltra *args, **kwargs a super().__init__.
-    WATCH OUT:  così non devi ricopiare la firma del genitore, ma l'IDE non la vede più.
+    USE WHEN:     a subclass adds a parameter and must pass the rest to its parent.
+    WHAT IT DOES: takes its own parameter and forwards *args, **kwargs to super().__init__.
+    WATCH OUT:    you don't have to repeat the parent's signature, but IDEs can no longer see it.
     """
-    def __init__(self, *args, colore: str = "rosso", **kwargs):
+    def __init__(self, *args, colour: str = "red", **kwargs):
         super().__init__(*args, **kwargs)
-        self.colore = colore
+        self.colour = colour
 
 
-def chiama_dopo(fn: Callable, *args, **kwargs) -> Callable[[], Any]:
+def call_later(fn: Callable, *args, **kwargs) -> Callable[[], Any]:
     """
-    USE WHEN:   devi passare una funzione CON i suoi argomenti a qualcuno che la chiamerà dopo
-                (thread, pool.submit, callback, retry).
-    WHAT IT DOES:ritorna functools.partial(fn, *args, **kwargs): una funzione senza argomenti.
-    WATCH OUT:  Thread(target=f(x)) chiama f SUBITO. Si scrive Thread(target=f, args=(x,)).
+    USE WHEN:     you must hand a function WITH its arguments to something that calls it later
+                  (thread, pool.submit, callback, retry).
+    WHAT IT DOES: returns functools.partial(fn, *args, **kwargs): a function with no arguments.
+    WATCH OUT:    Thread(target=f(x)) calls f IMMEDIATELY. Write Thread(target=f, args=(x,)).
     """
     return functools.partial(fn, *args, **kwargs)
 
 
-def filtra_kwargs(fn: Callable, **kwargs) -> Any:
+def filter_kwargs(fn: Callable, **kwargs) -> Any:
     """
-    USE WHEN:   hai un dict grande (config) e la funzione accetta solo alcune di quelle chiavi.
-    WHAT IT DOES:legge la firma con inspect.signature e passa solo i parametri che esistono.
-    WATCH OUT:  nasconde i refusi; usalo ai bordi (config), non come abitudine.
+    USE WHEN:     you have a big dict (config) and the function only accepts some of its keys.
+    WHAT IT DOES: reads the signature with inspect.signature and passes only existing parameters.
+    WATCH OUT:    it hides typos; use it at the edges (config), not as a habit.
     """
-    accettati = inspect.signature(fn).parameters
-    return fn(**{k: v for k, v in kwargs.items() if k in accettati})
+    accepted = inspect.signature(fn).parameters
+    return fn(**{k: v for k, v in kwargs.items() if k in accepted})
 
 
 if __name__ == "__main__":
-    print("somma:", somma(), somma(1, 2, 3), somma(*range(5)))
-    print("crea_utente:", crea_utente("Ada", eta=36, ruolo="admin"))
-    print("log:", log("INFO", "avvio", "ok", sep=" | "))
-    print("spacchetta:", spacchetta_lista_e_dict())
-    print("unisci:", unisci_dict_e_liste())
-    print("trasferisci:", trasferisci(10, da="A", a="B", forza=True))
+    print("total:", total(), total(1, 2, 3), total(*range(5)))
+    print("create_user:", create_user("Ada", age=36, role="admin"))
+    print("log:", log("INFO", "start", "ok", sep=" | "))
+    print("unpack:", unpack_list_and_dict())
+    print("merge:", merge_dicts_and_lists())
+    print("transfer:", transfer(10, source="A", target="B", force=True))
     try:
-        trasferisci(10, "A", "B")
+        transfer(10, "A", "B")
     except TypeError as e:
-        print("  keyword-only rispettato:", e)
-    print("distanza:", distanza(3, 4))
-    print("default mutabile:", default_mutabile(1), default_mutabile(2))
-    inoltra(trasferisci)(5, da="X", a="Y")
-    f = Figlia("pippo", colore="blu", debug=True)
-    print("Figlia:", f.nome, f.colore, f.debug)
-    print("chiama_dopo:", chiama_dopo(somma, 1, 2)())
-    print("filtra_kwargs:", filtra_kwargs(trasferisci, importo=1, da="A", a="B", inutile=99))
+        print("  keyword-only enforced:", e)
+    print("distance:", distance(3, 4))
+    print("mutable default:", mutable_default(1), mutable_default(2))
+    forward(transfer)(5, source="X", target="Y")
+    c = Child("pippo", colour="blue", debug=True)
+    print("Child:", c.name, c.colour, c.debug)
+    print("call_later:", call_later(total, 1, 2)())
+    print("filter_kwargs:", filter_kwargs(transfer, amount=1, source="A", target="B", unused=99))

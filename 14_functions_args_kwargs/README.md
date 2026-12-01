@@ -8,35 +8,35 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. RACCOGLIERE ARGOMENTI**
+**1. COLLECTING ARGUMENTS**
 
 | Use when… | Function |
 |---|---|
-| la funzione deve accettare "quanti argomenti vuoi" dello stesso tipo. | [`somma()`](00_recipes_functions.py#L47) |
-| oltre ai campi obbligatori vuoi accettare opzioni libere con nome. | [`crea_utente()`](00_recipes_functions.py#L56) |
-| mischi un parametro fisso, un numero variabile di valori e un'opzione (come print). | [`log()`](00_recipes_functions.py#L66) |
+| the function should accept "as many arguments as you like" of the same kind. | [`total()`](00_recipes_functions.py#L47) |
+| besides the required fields you want to accept free-form named options. | [`create_user()`](00_recipes_functions.py#L56) |
+| mixing a fixed parameter, a variable number of values and an option (like print). | [`log()`](00_recipes_functions.py#L66) |
 
-**2. SPACCHETTARE NELLA CHIAMATA**
-
-| Use when… | Function |
-|---|---|
-| hai già gli argomenti in una lista/tupla e/o in un dict (da config, JSON, riga CSV). | [`spacchetta_lista_e_dict()`](00_recipes_functions.py#L78) |
-| devi fondere configurazioni (default + override) o concatenare sequenze. | [`unisci_dict_e_liste()`](00_recipes_functions.py#L91) |
-
-**3. CONTROLLARE COME SI CHIAMA LA FUNZIONE**
+**2. UNPACKING AT CALL TIME**
 
 | Use when… | Function |
 |---|---|
-| parametri facili da confondere o flag booleani: vuoi OBBLIGARE a scriverne il nome. | [`trasferisci()`](00_recipes_functions.py#L107) |
-| il nome del parametro non ha significato per chi chiama e vuoi poterlo rinominare. | [`distanza()`](00_recipes_functions.py#L116) |
-| un parametro ha come default una lista/dict/set. | [`default_mutabile()`](00_recipes_functions.py#L125) |
+| you already have the arguments in a list/tuple and/or a dict (config, JSON, CSV row). | [`unpack_list_and_dict()`](00_recipes_functions.py#L78) |
+| merging configurations (defaults + overrides) or concatenating sequences. | [`merge_dicts_and_lists()`](00_recipes_functions.py#L91) |
 
-**4. INOLTRARE ARGOMENTI (wrapper, sottoclassi, callback)**
+**3. CONTROLLING HOW A FUNCTION IS CALLED**
 
 | Use when… | Function |
 |---|---|
-| scrivi un wrapper/decoratore che deve funzionare con QUALSIASI firma. | [`inoltra()`](00_recipes_functions.py#L140) |
-| una sottoclasse aggiunge un parametro e deve passare il resto al genitore. | [`Figlia`](00_recipes_functions.py#L158) |
-| devi passare una funzione CON i suoi argomenti a qualcuno che la chiamerà dopo (thread, pool.submit, callback, retry). | [`chiama_dopo()`](00_recipes_functions.py#L169) |
-| hai un dict grande (config) e la funzione accetta solo alcune di quelle chiavi. | [`filtra_kwargs()`](00_recipes_functions.py#L179) |
+| parameters that are easy to mix up, or boolean flags: you want to FORCE callers to name them. | [`transfer()`](00_recipes_functions.py#L107) |
+| the parameter names mean nothing to callers and you want to be free to rename them. | [`distance()`](00_recipes_functions.py#L116) |
+| a parameter has a list/dict/set as its default. | [`mutable_default()`](00_recipes_functions.py#L125) |
+
+**4. FORWARDING ARGUMENTS (wrappers, subclasses, callbacks)**
+
+| Use when… | Function |
+|---|---|
+| writing a wrapper/decorator that must work with ANY signature. | [`forward()`](00_recipes_functions.py#L140) |
+| a subclass adds a parameter and must pass the rest to its parent. | [`Child`](00_recipes_functions.py#L158) |
+| you must hand a function WITH its arguments to something that calls it later (thread, pool.submit, callback, retry). | [`call_later()`](00_recipes_functions.py#L169) |
+| you have a big dict (config) and the function only accepts some of its keys. | [`filter_kwargs()`](00_recipes_functions.py#L179) |
 
