@@ -289,5 +289,5 @@ if __name__ == "__main__":
     t("risorsa_costosa_per_processo", lambda: risorsa_costosa_per_processo([1, 2, 3]))
     t("contatore_condiviso_tra_processi", contatore_condiviso_tra_processi)
     t("dizionario_condiviso_tra_processi", lambda: len(dizionario_condiviso_tra_processi(["a", "b", "c"])))
-    t("producer_consumer_processi", lambda: len(producer_consumer_processi([100_000] * 6)))
+    t("producer_consumer_processi", lambda: len(producer_consumer_processi([100_000 + i for i in range(6)])))
     print("scegli_thread_o_processi('cpu_python') ->", scegli_thread_o_processi("cpu_python"))
