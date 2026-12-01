@@ -31,6 +31,11 @@ INDICE (caso d'uso -> funzione)
 
   - RepositoryInMemoria                    la logica di business non deve sapere DOVE sono salvati i dati (SQL, NoSQL, file, memoria). -> REPOSITORY
   - composition_root()                     devi decidere DOVE si collegano tutte le dipendenze (main, avvio app). -> COMPOSITION ROOT / HEXAGONAL
+
+5. FLUSSI DI ELABORAZIONE
+
+  - catena_middleware()                    ogni richiesta deve passare per più passi indipendenti (auth, log, rate limit, validazione) prima dell'handler. -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
+  - Comando                                azioni da mettere in coda, registrare, ripetere o ANNULLARE (undo). -> COMMAND
 <!-- /INDICE -->
 """
 from collections.abc import Callable
@@ -278,6 +283,44 @@ def composition_root(config: dict) -> ServizioOrdini:
 
 
 # =============================================================================
+# 5. FLUSSI DI ELABORAZIONE
+# =============================================================================
+Handler = Callable[[dict], dict]
+Middleware = Callable[[dict, Handler], dict]
+
+
+def catena_middleware(handler: Handler, *middleware: Middleware) -> Handler:
+    """
+    USA QUANDO: ogni richiesta deve passare per più passi indipendenti (auth, log,
+                rate limit, validazione) prima dell'handler.  -> MIDDLEWARE / CHAIN OF RESPONSIBILITY
+    COSA FA:    avvolge l'handler con i middleware: ognuno riceve (richiesta, prossimo)
+                e può modificare, fermare o passare avanti.
+    ATTENZIONE: l'ordine conta: il primo della lista è il più esterno.
+    """
+    for mw in reversed(middleware):
+        handler = (lambda m, h: lambda req: m(req, h))(mw, handler)
+    return handler
+
+
+class Comando:
+    """
+    USA QUANDO: azioni da mettere in coda, registrare, ripetere o ANNULLARE (undo).
+                                                                     -> COMMAND
+    COSA FA:    ogni azione è un oggetto con esegui() e annulla(); una pila tiene la storia.
+    ATTENZIONE: annulla() deve riportare esattamente allo stato precedente.
+    """
+
+    def __init__(self, saldo: dict, importo: int) -> None:
+        self.saldo, self.importo = saldo, importo
+
+    def esegui(self) -> None:
+        self.saldo["valore"] += self.importo
+
+    def annulla(self) -> None:
+        self.saldo["valore"] -= self.importo
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
@@ -305,3 +348,21 @@ if __name__ == "__main__":
     repo.salva(1, {"totale": 10})
     print("Repository:", repo.trova(1))
     print("Composition root:", composition_root({"canale": "email"}).conferma("zoe", 3))
+
+    def auth(req, prossimo):
+        if not req.get("token"):
+            return {"status": 401}
+        return prossimo(req)
+
+    def log(req, prossimo):
+        risposta = prossimo(req)
+        return {**risposta, "log": f"{req['path']} -> {risposta['status']}"}
+    app = catena_middleware(lambda req: {"status": 200}, log, auth)
+    print("Middleware:", app({"path": "/a", "token": "t"}), app({"path": "/b"}))
+    conto, storia = {"valore": 0}, []
+    for imp in (10, 5):
+        cmd = Comando(conto, imp)
+        cmd.esegui()
+        storia.append(cmd)
+    storia.pop().annulla()
+    print("Command con undo:", conto)

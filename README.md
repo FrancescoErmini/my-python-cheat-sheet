@@ -98,7 +98,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 05. Context managers
 
-**Menu casi d'uso:** [`00_ricette_context_manager.py`](05_context_managers/00_ricette_context_manager.py) (10 casi, tabella in [05_context_managers/README.md](05_context_managers/README.md))
+**Menu casi d'uso:** [`00_ricette_context_manager.py`](05_context_managers/00_ricette_context_manager.py) (14 casi, tabella in [05_context_managers/README.md](05_context_managers/README.md))
 
 Approfondimenti (`approfondimenti/`):
 
@@ -145,7 +145,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 09. Design patterns
 
-**Menu casi d'uso:** [`00_ricette_pattern.py`](09_design_patterns/00_ricette_pattern.py) (11 casi, tabella in [09_design_patterns/README.md](09_design_patterns/README.md))
+**Menu casi d'uso:** [`00_ricette_pattern.py`](09_design_patterns/00_ricette_pattern.py) (13 casi, tabella in [09_design_patterns/README.md](09_design_patterns/README.md))
 
 Approfondimenti (`approfondimenti/`):
 
@@ -185,7 +185,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 12. Files & I/O
 
-**Menu casi d'uso:** [`00_ricette_file.py`](12_io_files/00_ricette_file.py) (10 casi, tabella in [12_io_files/README.md](12_io_files/README.md))
+**Menu casi d'uso:** [`00_ricette_file.py`](12_io_files/00_ricette_file.py) (12 casi, tabella in [12_io_files/README.md](12_io_files/README.md))
 
 Approfondimenti (`approfondimenti/`):
 

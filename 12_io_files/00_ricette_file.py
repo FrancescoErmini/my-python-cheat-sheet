@@ -18,6 +18,8 @@ INDICE (caso d'uso -> funzione)
   - scrivi_csv()                           esportare una lista di dict in CSV.
   - leggi_csv()                            leggere un CSV come dict per riga, convertendo le colonne numeriche.
   - aggiungi_riga_log()                    registrare eventi in append (audit log, JSON Lines).
+  - scrivi_jsonl_streaming()               scrivere tantissimi record prodotti da un generatore senza tenerli in memoria (export, log, dataset).
+  - LockFile                               due processi/script non devono girare insieme sullo stesso file o job (cron che si sovrappongono).
 
 2. CERCARE E ELABORARE FILE
 
@@ -132,6 +134,47 @@ def aggiungi_riga_log(path: Path, evento: dict) -> None:
         f.write(json.dumps(evento, default=_serializza) + "\n")
 
 
+def scrivi_jsonl_streaming(path: Path, records: Iterable[dict]) -> int:
+    """
+    USA QUANDO: scrivere tantissimi record prodotti da un generatore senza tenerli
+                in memoria (export, log, dataset).
+    COSA FA:    una riga JSON per record mentre li ricevi; restituisce quanti.
+    ATTENZIONE: scrivi prima su .tmp e poi os.replace se il file non deve restare a metà.
+    """
+    n = 0
+    with path.open("w", encoding="utf-8") as f:
+        for r in records:
+            f.write(json.dumps(r, ensure_ascii=False, default=_serializza) + "\n")
+            n += 1
+    return n
+
+
+class LockFile:
+    """
+    USA QUANDO: due processi/script non devono girare insieme sullo stesso file o
+                job (cron che si sovrappongono).
+    COSA FA:    crea un file .lock in modo ATOMICO (O_CREAT | O_EXCL): se esiste già
+                un altro processo lo tiene; lo rimuove all'uscita del `with`.
+    ATTENZIONE: se il processo muore il lock resta: scrivi il PID e controlla l'età.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def __enter__(self) -> "LockFile":
+        try:
+            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise RuntimeError(f"già in uso: {self.path}") from None
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        self.path.unlink(missing_ok=True)
+        return False
+
+
 # =============================================================================
 # 2. CERCARE E ELABORARE FILE
 # =============================================================================
@@ -214,3 +257,10 @@ if __name__ == "__main__":
     print("elabora_file_in_parallelo:", elabora_file_in_parallelo(trova_file(base, "*.txt")))
     os.environ["APP_PORTA"], os.environ["APP_DEBUG"] = "9000", "true"
     print("config_da_ambiente:", config_da_ambiente())
+    print("scrivi_jsonl_streaming:", scrivi_jsonl_streaming(base / "out.jsonl", ({"i": i} for i in range(1000))), "righe")
+    with LockFile(base / "job.lock"):
+        try:
+            with LockFile(base / "job.lock"):
+                pass
+        except RuntimeError as e:
+            print("LockFile:", e.args[0].split("/")[-1])

@@ -25,6 +25,13 @@ INDICE (caso d'uso -> funzione)
   - ignora_errore_atteso()                 un errore è previsto e va semplicemente ignorato (file già cancellato, chiave mancante).
   - tante_risorse_insieme()                devi aprire un numero di risorse deciso a runtime (N file, N connessioni) e chiuderle tutte.
   - async sessione_async()                 risorsa asincrona (client HTTP async, connessione DB async) da aprire/chiudere con `async with`.
+
+3. ALTRI CASI TIPICI
+
+  - PoolRisorse                            N risorse costose (connessioni) condivise tra thread: prendi, usa, restituisci SEMPRE.
+  - cattura_output()                       catturare ciò che una funzione stampa (test, librerie rumorose).
+  - lock_opzionale()                       a volte serve un context manager e a volte no (lock opzionale, transazione opzionale) e non vuoi duplicare il codice.
+  - ClientHttpFinto                        scrivi una classe che possiede una risorsa (client, file, socket) e vuoi che si usi con `with` e `async with`.
 <!-- /INDICE -->
 """
 import asyncio
@@ -198,6 +205,93 @@ async def sessione_async(nome: str):
 
 
 # =============================================================================
+# 3. ALTRI CASI TIPICI
+# =============================================================================
+class PoolRisorse:
+    """
+    USA QUANDO: N risorse costose (connessioni) condivise tra thread: prendi,
+                usa, restituisci SEMPRE.
+    COSA FA:    queue.Queue precaricata; acquisisci() è un context manager che fa
+                get(timeout) e, nel finally, put().
+    ATTENZIONE: in produzione usa il pool del driver (psycopg_pool, SQLAlchemy);
+                fai rollback prima di restituire una connessione "sporca".
+    """
+
+    def __init__(self, fabbrica, n: int) -> None:
+        import queue
+        self.coda: "queue.Queue" = queue.Queue()
+        for _ in range(n):
+            self.coda.put(fabbrica())
+
+    @contextmanager
+    def acquisisci(self, timeout: float = 1.0):
+        import queue
+        try:
+            r = self.coda.get(timeout=timeout)
+        except queue.Empty:
+            raise TimeoutError("pool esaurito") from None
+        try:
+            yield r
+        finally:
+            self.coda.put(r)
+
+
+def cattura_output(fn) -> str:
+    """
+    USA QUANDO: catturare ciò che una funzione stampa (test, librerie rumorose).
+    COSA FA:    contextlib.redirect_stdout verso un io.StringIO.
+    ATTENZIONE: cambia sys.stdout globalmente: non thread-safe.
+    """
+    import io
+    from contextlib import redirect_stdout
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        fn()
+    return buf.getvalue()
+
+
+def lock_opzionale(lock: threading.Lock | None):
+    """
+    USA QUANDO: a volte serve un context manager e a volte no (lock opzionale,
+                transazione opzionale) e non vuoi duplicare il codice.
+    COSA FA:    contextlib.nullcontext(): un `with` che non fa niente.
+    ATTENZIONE: nullcontext(valore) restituisce `valore` in `as`.
+    """
+    from contextlib import nullcontext
+    return lock if lock is not None else nullcontext()
+
+
+class ClientHttpFinto:
+    """
+    USA QUANDO: scrivi una classe che possiede una risorsa (client, file, socket) e
+                vuoi che si usi con `with` e `async with`.
+    COSA FA:    __enter__/__exit__ e __aenter__/__aexit__ che aprono e chiudono;
+                close() idempotente.
+    ATTENZIONE: __exit__ deve restituire False (o None) per non nascondere errori.
+    """
+
+    def __init__(self) -> None:
+        self.aperto = False
+
+    def __enter__(self):
+        self.aperto = True
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        self.close()
+        return False
+
+    async def __aenter__(self):
+        return self.__enter__()
+
+    async def __aexit__(self, *exc) -> bool:
+        return self.__exit__(*exc)
+
+    def close(self) -> None:
+        self.aperto = False
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
@@ -244,3 +338,16 @@ if __name__ == "__main__":
         async with sessione_async("http") as s:
             print("  ", s)
     asyncio.run(main())
+    pool = PoolRisorse(lambda: object(), 1)
+    with pool.acquisisci() as r1:
+        try:
+            with pool.acquisisci(timeout=0.05):
+                pass
+        except TimeoutError as e:
+            print("PoolRisorse:", e)
+    print("cattura_output:", repr(cattura_output(lambda: print("rumore"))))
+    with lock_opzionale(None):
+        print("lock_opzionale: nessun lock, stesso codice")
+    with ClientHttpFinto() as c:
+        print("ClientHttpFinto aperto:", c.aperto)
+    print("ClientHttpFinto dopo:", c.aperto)
