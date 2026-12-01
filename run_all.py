@@ -5,7 +5,7 @@ import sys
 
 root = pathlib.Path(__file__).parent
 failed = []
-for f in sorted([*root.glob("esercizi/*.py"), *root.glob("[0-9][0-9]_*/*.py")]):
+for f in sorted([*root.glob("esercizi/*.py"), *root.glob("[0-9][0-9]_*/*.py"), *root.glob("[0-9][0-9]_*/approfondimenti/*.py")]):
     r = subprocess.run([sys.executable, str(f)], capture_output=True, text=True, timeout=120)
     status = "ok  " if r.returncode == 0 else "FAIL"
     print(f"{status} {f.relative_to(root)}")

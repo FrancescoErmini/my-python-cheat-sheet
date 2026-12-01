@@ -24,9 +24,9 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | tanti file da leggere/elaborare (I/O su disco o rete). | [`elabora_file_in_parallelo()`](00_ricette_file.py#L160) |
 | leggere la configurazione da variabili d'ambiente con default e tipi. | [`config_da_ambiente()`](00_ricette_file.py#L180) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_files_json_csv_pathlib.py`](01_files_json_csv_pathlib.py) | pathlib, reading/writing text, JSON, CSV safely |  |
-| [`02_stream_large_files.py`](02_stream_large_files.py) | streaming large files (JSON Lines) | Q20 |
+| [`01_files_json_csv_pathlib.py`](approfondimenti/01_files_json_csv_pathlib.py) | pathlib, reading/writing text, JSON, CSV safely |  |
+| [`02_stream_large_files.py`](approfondimenti/02_stream_large_files.py) | streaming large files (JSON Lines) | Q20 |

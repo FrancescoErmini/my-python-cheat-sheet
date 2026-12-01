@@ -33,10 +33,10 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | accetti "qualunque cosa" ma vuoi restare type-safe. | [`normalizza()`](00_ricette_typing.py#L186) |
 | tipizzare funzioni che accettano/restituiscono coroutine. | [`async esegui()`](00_ricette_typing.py#L198) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_any_vs_object_narrowing.py`](01_any_vs_object_narrowing.py) | Any vs object, narrowing, TypeGuard | Q14 |
-| [`02_generics_typevar.py`](02_generics_typevar.py) | Generic and TypeVar | Q13 |
-| [`03_abc_vs_protocol.py`](03_abc_vs_protocol.py) | ABC vs Protocol | Q05 |
+| [`01_any_vs_object_narrowing.py`](approfondimenti/01_any_vs_object_narrowing.py) | Any vs object, narrowing, TypeGuard | Q14 |
+| [`02_generics_typevar.py`](approfondimenti/02_generics_typevar.py) | Generic and TypeVar | Q13 |
+| [`03_abc_vs_protocol.py`](approfondimenti/03_abc_vs_protocol.py) | ABC vs Protocol | Q05 |

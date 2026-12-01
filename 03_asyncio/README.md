@@ -46,11 +46,11 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | più coroutine aggiornano lo stesso stato e TRA lettura e scrittura c'è un await (es. leggi saldo, await chiamata, scrivi saldo). | [`ContatoreAsync`](00_ricette_asyncio.py#L349) |
 | molte coroutine chiedono la stessa cosa nello stesso momento (cache miss) e vuoi UNA sola chiamata reale (singleflight). | [`async una_sola_volta_per_chiave()`](00_ricette_asyncio.py#L369) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_asyncio_basics.py`](01_asyncio_basics.py) | basics: gather, Task, TaskGroup, timeout, cancel |  |
-| [`02_semaphore_limit_concurrency.py`](02_semaphore_limit_concurrency.py) | Semaphore and worker pool | Q08 |
-| [`03_to_thread_blocking_calls.py`](03_to_thread_blocking_calls.py) | blocking calls: to_thread / run_in_executor | Q37 |
-| [`04_queue_pipeline_process_pool.py`](04_queue_pipeline_process_pool.py) | Queue pipeline + ProcessPoolExecutor | Q12 |
+| [`01_asyncio_basics.py`](approfondimenti/01_asyncio_basics.py) | basics: gather, Task, TaskGroup, timeout, cancel |  |
+| [`02_semaphore_limit_concurrency.py`](approfondimenti/02_semaphore_limit_concurrency.py) | Semaphore and worker pool | Q08 |
+| [`03_to_thread_blocking_calls.py`](approfondimenti/03_to_thread_blocking_calls.py) | blocking calls: to_thread / run_in_executor | Q37 |
+| [`04_queue_pipeline_process_pool.py`](approfondimenti/04_queue_pipeline_process_pool.py) | Queue pipeline + ProcessPoolExecutor | Q12 |

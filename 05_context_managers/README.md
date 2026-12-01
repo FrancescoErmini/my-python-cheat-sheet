@@ -24,8 +24,8 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | devi aprire un numero di risorse deciso a runtime (N file, N connessioni) e chiuderle tutte. | [`tante_risorse_insieme()`](00_ricette_context_manager.py#L172) |
 | risorsa asincrona (client HTTP async, connessione DB async) da aprire/chiudere con `async with`. | [`async sessione_async()`](00_ricette_context_manager.py#L185) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_context_managers.py`](01_context_managers.py) | __enter__/__exit__, contextmanager, ExitStack | Q22 |
+| [`01_context_managers.py`](approfondimenti/01_context_managers.py) | __enter__/__exit__, contextmanager, ExitStack | Q22 |

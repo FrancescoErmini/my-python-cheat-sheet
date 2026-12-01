@@ -45,15 +45,15 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | un'operazione deve prendere DUE (o più) lock insieme, es. trasferimento tra due conti, aggiornare due risorse. | [`trasferisci_senza_deadlock()`](00_ricette_threading.py#L517) |
 | un metodo protetto da lock chiama un ALTRO metodo che prende lo stesso lock (es. deposita_due_volte -> deposita). | [`RisorsaConMetodiAnnidati`](00_ricette_threading.py#L532) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_lock_thread_safe_counter.py`](01_lock_thread_safe_counter.py) | Lock: thread-safe shared counter | Q01 |
-| [`02_lock_vs_rlock_condition.py`](02_lock_vs_rlock_condition.py) | Lock vs RLock, Condition | Q03 |
-| [`03_race_condition_check_then_act.py`](03_race_condition_check_then_act.py) | race conditions (check-then-act) | Q30 |
-| [`04_thread_local_aggregation.py`](04_thread_local_aggregation.py) | reduce lock contention (thread-local, map-reduce) | Q02 |
-| [`05_queue_producer_consumer.py`](05_queue_producer_consumer.py) | queue.Queue producer-consumer |  |
-| [`06_queue_resource_pool.py`](06_queue_resource_pool.py) | queue.Queue resource / connection pool | Q23 |
-| [`07_deadlock_lock_ordering.py`](07_deadlock_lock_ordering.py) | deadlock and lock ordering | Q31 |
-| [`08_deadlock_livelock_starvation.py`](08_deadlock_livelock_starvation.py) | deadlock vs livelock vs starvation | Q32 |
+| [`01_lock_thread_safe_counter.py`](approfondimenti/01_lock_thread_safe_counter.py) | Lock: thread-safe shared counter | Q01 |
+| [`02_lock_vs_rlock_condition.py`](approfondimenti/02_lock_vs_rlock_condition.py) | Lock vs RLock, Condition | Q03 |
+| [`03_race_condition_check_then_act.py`](approfondimenti/03_race_condition_check_then_act.py) | race conditions (check-then-act) | Q30 |
+| [`04_thread_local_aggregation.py`](approfondimenti/04_thread_local_aggregation.py) | reduce lock contention (thread-local, map-reduce) | Q02 |
+| [`05_queue_producer_consumer.py`](approfondimenti/05_queue_producer_consumer.py) | queue.Queue producer-consumer |  |
+| [`06_queue_resource_pool.py`](approfondimenti/06_queue_resource_pool.py) | queue.Queue resource / connection pool | Q23 |
+| [`07_deadlock_lock_ordering.py`](approfondimenti/07_deadlock_lock_ordering.py) | deadlock and lock ordering | Q31 |
+| [`08_deadlock_livelock_starvation.py`](approfondimenti/08_deadlock_livelock_starvation.py) | deadlock vs livelock vs starvation | Q32 |

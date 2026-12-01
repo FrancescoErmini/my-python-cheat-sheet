@@ -6,7 +6,7 @@ ANSWER: Retry TRANSIENT failures when safe: timeouts, connection errors, 429,
         502/503/504. Respect `Retry-After`. Fail FAST on permanent errors:
         401/403 (bad credentials), 400/422 (bad request). Use exponential
         backoff + jitter + bounded attempts + overall deadline. Only retry
-        idempotent operations (or use an idempotency key: 10_resilience/05_idempotency_key.py).
+        idempotent operations (or use an idempotency key: 10_resilience/approfondimenti/05_idempotency_key.py).
 HOOK:   Retry transient failures; fail fast on permanent failures.
 KEYWORDS: retry, exponential backoff, jitter, full jitter, Retry-After, 429,
           401, transient error, tenacity, retry decorator, deadline, asyncio.timeout

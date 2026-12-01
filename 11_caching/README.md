@@ -22,9 +22,9 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | lo schema completo "cache-aside" thread-safe: leggi dalla cache, se manca carica UNA volta sola e salva. | [`get_or_load()`](00_ricette_caching.py#L180) |
 | lo stesso problema di stampede ma in codice asyncio. | [`SingleFlightAsync`](00_ricette_caching.py#L195) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_lru_ttl_cache.py`](01_lru_ttl_cache.py) | LRU and TTL | Q34 |
-| [`02_singleflight_cache_stampede.py`](02_singleflight_cache_stampede.py) | cache stampede and singleflight | Q33 |
+| [`01_lru_ttl_cache.py`](approfondimenti/01_lru_ttl_cache.py) | LRU and TTL | Q34 |
+| [`02_singleflight_cache_stampede.py`](approfondimenti/02_singleflight_cache_stampede.py) | cache stampede and singleflight | Q33 |

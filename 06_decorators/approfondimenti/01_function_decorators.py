@@ -1,6 +1,6 @@
 """
 TOPIC: Decorators > function decorators, with arguments, class-based, async-aware
-INTERVIEW Q18 (related): Adapter vs Decorator -> see 09_design_patterns/02_adapter_vs_decorator.py
+INTERVIEW Q18 (related): Adapter vs Decorator -> see 09_design_patterns/approfondimenti/02_adapter_vs_decorator.py
 
 ANSWER: A decorator is a callable that takes a function and returns a new one:
         `@deco` above `def f` means `f = deco(f)`. Use functools.wraps to keep

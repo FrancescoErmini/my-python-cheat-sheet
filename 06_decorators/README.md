@@ -31,8 +31,8 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | plugin, comandi, handler di eventi o route: vuoi registrare funzioni per nome e chiamarle da configurazione/input. | [`registra()`](00_ricette_decoratori.py#L241) |
 | una classe deve avere UNA sola istanza (config, pool, client condiviso). | [`singleton()`](00_ricette_decoratori.py#L254) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_function_decorators.py`](01_function_decorators.py) | function decorators, with arguments, class-based, async-aware | Q18 |
+| [`01_function_decorators.py`](approfondimenti/01_function_decorators.py) | function decorators, with arguments, class-based, async-aware | Q18 |

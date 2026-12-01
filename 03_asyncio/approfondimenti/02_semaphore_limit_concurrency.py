@@ -6,7 +6,7 @@ ANSWER: asyncio.Semaphore(10) and `async with sem:` around each call. Waiting
         coroutines are suspended, they do NOT block the event loop.
         For huge batches prefer N workers + bounded asyncio.Queue (avoids
         creating 10k task objects at once).
-        Note: Semaphore limits IN-FLIGHT calls, NOT requests per minute (see 10_resilience/03_rate_limiter_token_bucket.py).
+        Note: Semaphore limits IN-FLIGHT calls, NOT requests per minute (see 10_resilience/approfondimenti/03_rate_limiter_token_bucket.py).
 HOOK:   Semaphore - limit in-flight operations.
 KEYWORDS: asyncio.Semaphore, bounded concurrency, max concurrent requests,
           gather, worker pool, asyncio.Queue, limit parallel calls
@@ -14,7 +14,7 @@ KEYWORDS: asyncio.Semaphore, bounded concurrency, max concurrent requests,
 LEVELS:
   L1 basic      - Semaphore + gather (peak concurrency asserted)
   L2 variant    - fixed worker pool + asyncio.Queue (memory friendly for huge batches)
-  L3 production - combine with rate limiter (AsyncTokenBucket in 10_resilience/03_rate_limiter_token_bucket.py) and timeouts
+  L3 production - combine with rate limiter (AsyncTokenBucket in 10_resilience/approfondimenti/03_rate_limiter_token_bucket.py) and timeouts
 """
 import asyncio
 

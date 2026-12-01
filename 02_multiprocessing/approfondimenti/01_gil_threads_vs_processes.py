@@ -8,7 +8,7 @@ ANSWER: The Global Interpreter Lock lets only ONE thread per interpreter execute
         pure Python does NOT speed up with threads -> use processes (or C
         extensions like NumPy that release the GIL). Python 3.13+ has an
         optional free-threaded build (PEP 703).
-        The GIL does NOT make compound operations atomic (see 01_threading/03_race_condition_check_then_act.py).
+        The GIL does NOT make compound operations atomic (see 01_threading/approfondimenti/03_race_condition_check_then_act.py).
 HOOK:   GIL - concurrency is not necessarily parallelism.
 KEYWORDS: GIL, global interpreter lock, CPython, CPU-bound, I/O-bound,
           free-threaded, PEP 703, nogil, parallelism vs concurrency

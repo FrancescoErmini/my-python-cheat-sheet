@@ -59,13 +59,13 @@ for folder in sorted(ROOT.glob("[0-9][0-9]_*")):
              "**USA QUANDO / COSA FA / ATTENZIONE**. Ogni file gira da solo con `python <file>`.", ""]
     for ric in sorted(folder.glob("00_ricette_*.py")):
         righe += [f"## Ricette: [`{ric.name}`]({ric.name})"] + tabella(voci(ric), ric.name) + [""]
-    altri = [f for f in sorted(folder.glob("*.py")) if not f.name.startswith("00_")]
+    altri = sorted((folder / "approfondimenti").glob("*.py")) + [f for f in sorted(folder.glob("*.py")) if not f.name.startswith("00_")]
     if altri:
-        righe += ["## Approfondimenti (teoria + livelli L1/L2/L3)", "", "| File | Argomento | Domanda colloquio |", "|---|---|---|"]
+        righe += ["## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)", "", "| File | Argomento | Domanda colloquio |", "|---|---|---|"]
         for f in altri:
             doc = ast.get_docstring(ast.parse(f.read_text(encoding="utf-8"))) or ""
             topic = re.search(r"TOPIC:\s*(.+)", doc)
             q = re.search(r"INTERVIEW (Q\d+)", doc)
-            righe.append(f"| [`{f.name}`]({f.name}) | {topic.group(1).split('>', 1)[-1].strip() if topic else ''} | {q.group(1) if q else ''} |")
+            righe.append(f"| [`{f.name}`]({f.relative_to(folder).as_posix()}) | {topic.group(1).split('>', 1)[-1].strip() if topic else ''} | {q.group(1) if q else ''} |")
     (folder / "README.md").write_text("\n".join(righe) + "\n", encoding="utf-8")
 print("indici aggiornati")

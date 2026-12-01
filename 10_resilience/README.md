@@ -36,12 +36,12 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 |---|---|
 | il client può ripetere una richiesta (retry, doppio click) e l'operazione non deve essere eseguita due volte (pagamento, report). | [`Idempotenza`](00_ricette_resilience.py#L299) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_retry_backoff_jitter.py`](01_retry_backoff_jitter.py) | retry, exponential backoff, jitter | Q15 |
-| [`02_circuit_breaker.py`](02_circuit_breaker.py) | circuit breaker | Q16 |
-| [`03_rate_limiter_token_bucket.py`](03_rate_limiter_token_bucket.py) | rate limiting: token bucket, sliding window | Q09 |
-| [`04_rate_limiter_distributed_redis.py`](04_rate_limiter_distributed_redis.py) | distributed rate limiting with Redis | Q10 |
-| [`05_idempotency_key.py`](05_idempotency_key.py) | idempotency keys | Q17 |
+| [`01_retry_backoff_jitter.py`](approfondimenti/01_retry_backoff_jitter.py) | retry, exponential backoff, jitter | Q15 |
+| [`02_circuit_breaker.py`](approfondimenti/02_circuit_breaker.py) | circuit breaker | Q16 |
+| [`03_rate_limiter_token_bucket.py`](approfondimenti/03_rate_limiter_token_bucket.py) | rate limiting: token bucket, sliding window | Q09 |
+| [`04_rate_limiter_distributed_redis.py`](approfondimenti/04_rate_limiter_distributed_redis.py) | distributed rate limiting with Redis | Q10 |
+| [`05_idempotency_key.py`](approfondimenti/05_idempotency_key.py) | idempotency keys | Q17 |

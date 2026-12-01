@@ -279,7 +279,7 @@ class RateLimiterPerUtente:
     USA QUANDO: ogni utente/API key/tenant ha il suo limite separato.
     COSA FA:    dict chiave -> TokenBucket creato al primo uso (sotto lock).
     ATTENZIONE: su più processi/pod la quota va in Redis con script Lua atomico
-                (vedi 04_rate_limiter_distributed_redis.py).
+                (vedi approfondimenti/04_rate_limiter_distributed_redis.py).
     """
 
     def __init__(self, capacita: int, velocita: float) -> None:

@@ -12,7 +12,7 @@ KEYWORDS: producer consumer, asyncio.Queue maxsize, backpressure,
           run_in_executor, ProcessPoolExecutor, hybrid pipeline, TaskGroup, sentinel
 
 LEVELS:
-  L1 basic      - see 02_multiprocessing/02_threads_vs_processes_vs_asyncio.py
+  L1 basic      - see 02_multiprocessing/approfondimenti/02_threads_vs_processes_vs_asyncio.py
   L2 variant    - bounded asyncio.Queue producer/consumer with sentinels
   L3 production - + Semaphore on downloads, run_in_executor(ProcessPool), TaskGroup error propagation
 """

@@ -57,7 +57,7 @@ def cache_key(tenant: str, model: str, query: str, **params) -> str:
 
 class CachedClient:
     def __init__(self) -> None:
-        self.cache: dict[str, str] = {}               # add TTL/LRU in prod (see 11_caching/01_lru_ttl_cache.py)
+        self.cache: dict[str, str] = {}               # add TTL/LRU in prod (see 11_caching/approfondimenti/01_lru_ttl_cache.py)
         self.sf = SingleFlight()
 
     async def ask(self, tenant: str, query: str, model: str = "m1", temperature: float = 0) -> str:

@@ -249,7 +249,7 @@ class DizionarioThreadSafe:
                 "se non c'è, crealo" (check-then-act), es. cache, registro sessioni.
     COSA FA:    get_or_create sotto lock: la creazione avviene una sola volta per chiave.
     ATTENZIONE: se la creazione è lenta, il lock globale blocca tutti: in quel caso
-                usa un lock per chiave (vedi 03_race_condition_check_then_act.py L3)
+                usa un lock per chiave (vedi approfondimenti/03_race_condition_check_then_act.py L3)
                 o singleflight (11_caching).
     """
 

@@ -34,9 +34,9 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | un generatore deve RICEVERE valori nel tempo e mantenere stato (accumulatore, coroutine "classica"). | [`media_mobile()`](00_ricette_generatori.py#L215) |
 | sequenza infinita (id progressivi, retry infiniti, round-robin). | [`genera_id()`](00_ricette_generatori.py#L230) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_yield_generators.py`](01_yield_generators.py) | yield vs return, yield from, send, async generators | Q21 |
-| [`02_iterators_itertools.py`](02_iterators_itertools.py) | iterator protocol, iterable vs iterator, itertools |  |
+| [`01_yield_generators.py`](approfondimenti/01_yield_generators.py) | yield vs return, yield from, send, async generators | Q21 |
+| [`02_iterators_itertools.py`](approfondimenti/02_iterators_itertools.py) | iterator protocol, iterable vs iterator, itertools |  |

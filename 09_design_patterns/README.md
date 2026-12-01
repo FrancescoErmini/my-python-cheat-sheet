@@ -35,13 +35,13 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 | la logica di business non deve sapere DOVE sono salvati i dati (SQL, NoSQL, file, memoria). -> REPOSITORY | [`RepositoryInMemoria`](00_ricette_pattern.py#L249) |
 | devi decidere DOVE si collegano tutte le dipendenze (main, avvio app). -> COMPOSITION ROOT / HEXAGONAL | [`composition_root()`](00_ricette_pattern.py#L268) |
 
-## Approfondimenti (teoria + livelli L1/L2/L3)
+## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
 |---|---|---|
-| [`01_adapter_strategy_factory.py`](01_adapter_strategy_factory.py) | Adapter, Strategy, Factory, DI | Q04 |
-| [`02_adapter_vs_decorator.py`](02_adapter_vs_decorator.py) | Adapter vs Decorator | Q18 |
-| [`03_dependency_injection_testing.py`](03_dependency_injection_testing.py) | Dependency Injection and testing with fakes | Q06 |
-| [`04_plugin_registry.py`](04_plugin_registry.py) | Registry / plugin architecture | Q25 |
-| [`05_repository_vs_dao.py`](05_repository_vs_dao.py) | Repository vs DAO | Q35 |
-| [`06_hexagonal_ports_adapters.py`](06_hexagonal_ports_adapters.py) | Hexagonal architecture (ports and adapters) | Q36 |
+| [`01_adapter_strategy_factory.py`](approfondimenti/01_adapter_strategy_factory.py) | Adapter, Strategy, Factory, DI | Q04 |
+| [`02_adapter_vs_decorator.py`](approfondimenti/02_adapter_vs_decorator.py) | Adapter vs Decorator | Q18 |
+| [`03_dependency_injection_testing.py`](approfondimenti/03_dependency_injection_testing.py) | Dependency Injection and testing with fakes | Q06 |
+| [`04_plugin_registry.py`](approfondimenti/04_plugin_registry.py) | Registry / plugin architecture | Q25 |
+| [`05_repository_vs_dao.py`](approfondimenti/05_repository_vs_dao.py) | Repository vs DAO | Q35 |
+| [`06_hexagonal_ports_adapters.py`](approfondimenti/06_hexagonal_ports_adapters.py) | Hexagonal architecture (ports and adapters) | Q36 |

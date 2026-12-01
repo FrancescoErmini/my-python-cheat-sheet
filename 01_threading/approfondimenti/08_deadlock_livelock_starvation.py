@@ -96,7 +96,7 @@ def fair_fifo(n_jobs: int = 6) -> list[str]:
 
 
 if __name__ == "__main__":
-    print("L1 deadlock demo: see 01_threading/07_deadlock_lock_ordering.py")
+    print("L1 deadlock demo: see 01_threading/approfondimenti/07_deadlock_lock_ordering.py")
     print("L2 fixed backoff  (ate, wasted back-offs):", polite_pair(jitter=False), "<- busy but stuck = livelock")
     print("L2 jitter backoff (ate, wasted back-offs):", polite_pair(jitter=True))
     print("L3 unfair lock counts (polite may starve):", unfair())
