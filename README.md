@@ -8,6 +8,8 @@ Runnable Python examples organised **by topic**. Every file:
 
 Standard library only, Python 3.11+. Optional: `pip install pydantic` (08_oop/dataclass_vs_pydantic L3). Run everything: `python run_all.py`.
 
+**Come usarlo in colloquio:** apri la cartella dell'argomento (es. `01_threading`): il suo README è un **menu di casi d'uso** ("usa quando…" → funzione). Ogni cartella ha un file `00_ricette_*.py` con una funzione per caso d'uso e, sotto ogni firma, **USA QUANDO / COSA FA / ATTENZIONE**. Gli altri file della cartella sono approfondimenti con livelli L1/L2/L3.
+
 **Find fast:** on GitHub press `t` and type a word (`lock`, `semaphore`, `lru`, `retry`), or Ctrl+F the keyword index at the bottom.
 
 ## Esercizi progressivi (start here)
@@ -44,6 +46,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 01. Threading
 
+**Menu casi d'uso:** [`00_ricette_threading.py`](01_threading/00_ricette_threading.py) (21 casi, tabella in [01_threading/README.md](01_threading/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | Lock: thread-safe shared counter | Mutual exclusion - one thread at a time. | [`01_lock_thread_safe_counter.py`](01_threading/01_lock_thread_safe_counter.py) |
@@ -57,12 +63,20 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 02. Multiprocessing & the GIL
 
+**Menu casi d'uso:** [`00_ricette_multiprocessing.py`](02_multiprocessing/00_ricette_multiprocessing.py) (11 casi, tabella in [02_multiprocessing/README.md](02_multiprocessing/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | GIL, CPU-bound vs I/O-bound | GIL - concurrency is not necessarily parallelism. | [`01_gil_threads_vs_processes.py`](02_multiprocessing/01_gil_threads_vs_processes.py) |
 | threads vs processes vs asyncio | I/O-bound: asyncio or threads. CPU-bound: processes. | [`02_threads_vs_processes_vs_asyncio.py`](02_multiprocessing/02_threads_vs_processes_vs_asyncio.py) |
 
 ## 03. Asyncio
+
+**Menu casi d'uso:** [`00_ricette_asyncio.py`](03_asyncio/00_ricette_asyncio.py) (17 casi, tabella in [03_asyncio/README.md](03_asyncio/README.md))
+
+Approfondimenti:
 
 | Subtopic | Memory hook | File |
 |---|---|---|
@@ -73,6 +87,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 04. Generators & iterators
 
+**Menu casi d'uso:** [`00_ricette_generatori.py`](04_generators_iterators/00_ricette_generatori.py) (15 casi, tabella in [04_generators_iterators/README.md](04_generators_iterators/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | yield vs return, yield from, send, async generators | Return ends; yield pauses and resumes. | [`01_yield_generators.py`](04_generators_iterators/01_yield_generators.py) |
@@ -80,17 +98,29 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 05. Context managers
 
+**Menu casi d'uso:** [`00_ricette_context_manager.py`](05_context_managers/00_ricette_context_manager.py) (10 casi, tabella in [05_context_managers/README.md](05_context_managers/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | __enter__/__exit__, contextmanager, ExitStack | Acquire -> use -> release. Guaranteed cleanup. | [`01_context_managers.py`](05_context_managers/01_context_managers.py) |
 
 ## 06. Decorators
 
+**Menu casi d'uso:** [`00_ricette_decoratori.py`](06_decorators/00_ricette_decoratori.py) (12 casi, tabella in [06_decorators/README.md](06_decorators/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | function decorators, with arguments, class-based, async-aware | @deco means f = deco(f). Arguments? Add one more layer. | [`01_function_decorators.py`](06_decorators/01_function_decorators.py) |
 
 ## 07. Typing
+
+**Menu casi d'uso:** [`00_ricette_typing.py`](07_typing/00_ricette_typing.py) (14 casi, tabella in [07_typing/README.md](07_typing/README.md))
+
+Approfondimenti:
 
 | Subtopic | Memory hook | File |
 |---|---|---|
@@ -99,6 +129,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 | ABC vs Protocol | ABC: what you inherit. Protocol: what you can do. | [`03_abc_vs_protocol.py`](07_typing/03_abc_vs_protocol.py) |
 
 ## 08. OOP
+
+**Menu casi d'uso:** [`00_ricette_oop.py`](08_oop/00_ricette_oop.py) (12 casi, tabella in [08_oop/README.md](08_oop/README.md))
+
+Approfondimenti:
 
 | Subtopic | Memory hook | File |
 |---|---|---|
@@ -111,6 +145,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 09. Design patterns
 
+**Menu casi d'uso:** [`00_ricette_pattern.py`](09_design_patterns/00_ricette_pattern.py) (11 casi, tabella in [09_design_patterns/README.md](09_design_patterns/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | Adapter, Strategy, Factory, DI | Adapter adapts, Strategy selects, Factory creates, DI injects. | [`01_adapter_strategy_factory.py`](09_design_patterns/01_adapter_strategy_factory.py) |
@@ -122,6 +160,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 10. Resilience
 
+**Menu casi d'uso:** [`00_ricette_resilience.py`](10_resilience/00_ricette_resilience.py) (12 casi, tabella in [10_resilience/README.md](10_resilience/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | retry, exponential backoff, jitter | Retry transient failures; fail fast on permanent failures. | [`01_retry_backoff_jitter.py`](10_resilience/01_retry_backoff_jitter.py) |
@@ -132,6 +174,10 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 11. Caching
 
+**Menu casi d'uso:** [`00_ricette_caching.py`](11_caching/00_ricette_caching.py) (8 casi, tabella in [11_caching/README.md](11_caching/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | LRU and TTL | LRU = capacity. TTL = freshness. | [`01_lru_ttl_cache.py`](11_caching/01_lru_ttl_cache.py) |
@@ -139,12 +185,18 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 12. Files & I/O
 
+**Menu casi d'uso:** [`00_ricette_file.py`](12_io_files/00_ricette_file.py) (10 casi, tabella in [12_io_files/README.md](12_io_files/README.md))
+
+Approfondimenti:
+
 | Subtopic | Memory hook | File |
 |---|---|---|
 | pathlib, reading/writing text, JSON, CSV safely | Path + with + utf-8. Write temp, then replace. | [`01_files_json_csv_pathlib.py`](12_io_files/01_files_json_csv_pathlib.py) |
 | streaming large files (JSON Lines) | Stream, don't load. Lazy evaluation. | [`02_stream_large_files.py`](12_io_files/02_stream_large_files.py) |
 
 ## 13. AI / LLM specific
+
+Approfondimenti:
 
 | Subtopic | Memory hook | File |
 |---|---|---|

@@ -2,6 +2,39 @@
 
 Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci sono **USA QUANDO / COSA FA / ATTENZIONE**. Ogni file gira da solo con `python <file>`.
 
+## Ricette: [`00_ricette_pattern.py`](00_ricette_pattern.py)
+
+**1. CREARE OGGETTI**
+
+| Caso d'uso: usa quando… | Funzione |
+|---|---|
+| l'implementazione da usare dipende da una stringa di configurazione e non vuoi una catena di if/elif. -> FACTORY + REGISTRY | [`crea_notificatore()`](00_ricette_pattern.py#L61) |
+| un oggetto ha molti parametri opzionali e vuoi costruirlo passo passo in modo leggibile. -> BUILDER | [`RichiestaBuilder`](00_ricette_pattern.py#L82) |
+
+**2. COLLEGARE E SOSTITUIRE COMPONENTI**
+
+| Caso d'uso: usa quando… | Funzione |
+|---|---|
+| una classe usa un servizio esterno (DB, API, email) e vuoi poterlo sostituire (test, altro provider). -> DEPENDENCY INJECTION | [`ServizioOrdini`](00_ricette_pattern.py#L112) |
+| una libreria esterna fa ciò che ti serve ma con un'interfaccia DIVERSA dalla tua. -> ADAPTER | [`PushAdapter`](00_ricette_pattern.py#L133) |
+| aggiungere comportamento trasversale (log, retry, cache, metriche) senza modificare la classe originale. -> DECORATOR | [`ConLog`](00_ricette_pattern.py#L149) |
+| un'operazione richiede di coordinare molti sottosistemi e vuoi esporre UN metodo semplice. -> FACADE | [`Facade`](00_ricette_pattern.py#L165) |
+
+**3. SCEGLIERE E REAGIRE**
+
+| Caso d'uso: usa quando… | Funzione |
+|---|---|
+| lo stesso compito si fa in modi diversi e il modo si sceglie a runtime (algoritmo, canale, prezzo, routing). -> STRATEGY | [`scegli_canale()`](00_ricette_pattern.py#L186) |
+| quando succede qualcosa (ordine creato) più parti indipendenti devono reagire, senza che chi emette le conosca. -> OBSERVER / PUB-SUB | [`EventBus`](00_ricette_pattern.py#L197) |
+| un oggetto ha stati con transizioni ammesse (bozza -> pagato -> spedito) e vuoi impedire quelle illegali. -> STATE MACHINE | [`Ordine`](00_ricette_pattern.py#L222) |
+
+**4. DATI E ARCHITETTURA**
+
+| Caso d'uso: usa quando… | Funzione |
+|---|---|
+| la logica di business non deve sapere DOVE sono salvati i dati (SQL, NoSQL, file, memoria). -> REPOSITORY | [`RepositoryInMemoria`](00_ricette_pattern.py#L249) |
+| devi decidere DOVE si collegano tutte le dipendenze (main, avvio app). -> COMPOSITION ROOT / HEXAGONAL | [`composition_root()`](00_ricette_pattern.py#L268) |
+
 ## Approfondimenti (teoria + livelli L1/L2/L3)
 
 | File | Argomento | Domanda colloquio |
