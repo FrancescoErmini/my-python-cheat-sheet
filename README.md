@@ -130,6 +130,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 07. Typing
 
+**Parti da qui:** [caso base](07_typing/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_typing.py`](07_typing/00_ricette_typing.py) (14 casi, tabella in [07_typing/README.md](07_typing/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -141,6 +143,8 @@ Approfondimenti (`approfondimenti/`):
 | ABC vs Protocol | ABC: what you inherit. Protocol: what you can do. | [`03_abc_vs_protocol.py`](07_typing/approfondimenti/03_abc_vs_protocol.py) |
 
 ## 08. OOP
+
+**Parti da qui:** [caso base](08_oop/00_caso_base.md) (spiegazione semplice + scheletro)
 
 **Menu casi d'uso:** [`00_ricette_oop.py`](08_oop/00_ricette_oop.py) (12 casi, tabella in [08_oop/README.md](08_oop/README.md))
 
@@ -157,6 +161,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 09. Design patterns
 
+**Parti da qui:** [caso base](09_design_patterns/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_pattern.py`](09_design_patterns/00_ricette_pattern.py) (13 casi, tabella in [09_design_patterns/README.md](09_design_patterns/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -172,6 +178,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 10. Resilience
 
+**Parti da qui:** [caso base](10_resilience/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_resilience.py`](10_resilience/00_ricette_resilience.py) (17 casi, tabella in [10_resilience/README.md](10_resilience/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -186,6 +194,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 11. Caching
 
+**Parti da qui:** [caso base](11_caching/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_caching.py`](11_caching/00_ricette_caching.py) (15 casi, tabella in [11_caching/README.md](11_caching/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -196,6 +206,8 @@ Approfondimenti (`approfondimenti/`):
 | cache stampede and singleflight | Cache stampede -> request coalescing: one key, one in-flight call. | [`02_singleflight_cache_stampede.py`](11_caching/approfondimenti/02_singleflight_cache_stampede.py) |
 
 ## 12. Files & I/O
+
+**Parti da qui:** [caso base](12_io_files/00_caso_base.md) (spiegazione semplice + scheletro)
 
 **Menu casi d'uso:** [`00_ricette_file.py`](12_io_files/00_ricette_file.py) (12 casi, tabella in [12_io_files/README.md](12_io_files/README.md))
 
