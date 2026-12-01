@@ -1,12 +1,12 @@
 """
 TOPIC: AI-specific > structured output, tool calling, agent loop
 
-ANSWER: Ask the model for JSON matching a schema; VALIDATE it at the boundary
-        (Pydantic in real code, manual here), and on failure RETRY with the
-        validation error fed back (repair loop, bounded attempts). Tool
-        calling = model returns {"tool": name, "args": {...}}; dispatch via a
-        registry of functions, validate args, run, feed result back.
-HOOK:   Never trust LLM output: parse, validate, bound the retries.
+SUMMARY: Ask the model for JSON matching a schema; VALIDATE it at the boundary
+         (Pydantic in real code, manual here), and on failure RETRY with the
+         validation error fed back (repair loop, bounded attempts). Tool
+         calling = model returns {"tool": name, "args": {...}}; dispatch via a
+         registry of functions, validate args, run, feed result back.
+KEY IDEA: Never trust LLM output: parse, validate, bound the retries.
 KEYWORDS: structured output, JSON mode, tool calling, function calling, agent loop,
           validation, repair loop, json.loads, JSONDecodeError, Pydantic,
           tool registry, ReAct

@@ -1,12 +1,12 @@
 """
 TOPIC: AI-specific > async LLM gateway, all patterns together
 
-ANSWER: Contract (Protocol) -> Adapters per vendor -> Registry/Factory ->
-        Decorators stacked around the provider: Cache (singleflight) ->
-        RateLimit (semaphore) -> CircuitBreaker -> Retry -> Adapter.
-        Strategy routes requests; DI wires it in a composition root.
-HOOK:   Adapter adapts, Strategy selects, Factory creates, DI injects,
-        Decorators add cross-cutting behavior.
+SUMMARY: Contract (Protocol) -> Adapters per vendor -> Registry/Factory ->
+         Decorators stacked around the provider: Cache (singleflight) ->
+         RateLimit (semaphore) -> CircuitBreaker -> Retry -> Adapter.
+         Strategy routes requests; DI wires it in a composition root.
+KEY IDEA: Adapter adapts, Strategy selects, Factory creates, DI injects,
+          Decorators add cross-cutting behavior.
 KEYWORDS: AI gateway, LLM gateway, multi-provider, fallback, routing,
           async decorator, retry, circuit breaker, semaphore, cache,
           singleflight, composition root, design patterns together
