@@ -41,6 +41,15 @@ INDICE (caso d'uso -> funzione)
 
   - ContatoreAsync                         più coroutine aggiornano lo stesso stato e TRA lettura e scrittura c'è un await (es. leggi saldo, await chiamata, scrivi saldo).
   - async una_sola_volta_per_chiave()      molte coroutine chiedono la stessa cosa nello stesso momento (cache miss) e vuoi UNA sola chiamata reale (singleflight).
+
+6. COMBINAZIONI TIPICHE DA COLLOQUIO
+
+  - async parallelo_con_retry()            il caso classico: "scarica N URL in parallelo, massimo K insieme, riprova gli errori temporanei, dammi riusciti e falliti".
+  - async limite_per_chiave()              vuoi limitare la concorrenza PER host/utente/tenant (es. max 2 richieste insieme verso lo stesso dominio), non globalmente.
+  - async pipeline_a_stadi()               più fasi (scarica -> elabora -> salva) che devono lavorare in parallelo tra loro, ognuna con i suoi worker.
+  - async avvia_tutti_insieme()            N coroutine devono partire tutte quando arriva un segnale (es. "via!" dopo il setup), o aspettare che qualcosa sia pronto.
+  - lancia_in_background()                 "fire and forget": avviare un lavoro (log, notifica, metrica) senza aspettarlo.
+  - chiama_async_da_codice_sync()          sei in codice SINCRONO (script, test, vecchia libreria) e devi usare una funzione async.
 <!-- /INDICE -->
 """
 import asyncio
@@ -380,6 +389,143 @@ async def una_sola_volta_per_chiave(cache: dict, chiave, fn: Callable[[], Awaita
 
 
 # =============================================================================
+# 6. COMBINAZIONI TIPICHE DA COLLOQUIO
+# =============================================================================
+async def parallelo_con_retry(fn: Callable[[Any], Awaitable], items: Iterable,
+                              max_contemporanee: int = 10, tentativi: int = 3,
+                              riprova_su: tuple = (TimeoutError, ConnectionError),
+                              base: float = 0.05) -> tuple[dict, dict]:
+    """
+    USA QUANDO: il caso classico: "scarica N URL in parallelo, massimo K insieme,
+                riprova gli errori temporanei, dammi riusciti e falliti".
+    COSA FA:    Semaphore(K) + ciclo di retry con backoff/jitter per ogni item +
+                gather(return_exceptions=True) -> (ok, falliti).
+    ATTENZIONE: l'attesa del backoff avviene FUORI dal semaforo, così non occupa
+                uno slot mentre dorme.
+    """
+    sem = asyncio.Semaphore(max_contemporanee)
+
+    async def uno(x):
+        for i in range(tentativi):
+            try:
+                async with sem:
+                    return await fn(x)
+            except riprova_su:
+                if i == tentativi - 1:
+                    raise
+            await asyncio.sleep(random.uniform(0, base * 2 ** i))
+    return await ok_e_falliti(uno, items)
+
+
+async def limite_per_chiave(fn: Callable[[Any], Awaitable], items: Iterable,
+                            chiave: Callable[[Any], str], max_per_chiave: int = 2) -> tuple[dict, dict]:
+    """
+    USA QUANDO: vuoi limitare la concorrenza PER host/utente/tenant (es. max 2
+                richieste insieme verso lo stesso dominio), non globalmente.
+    COSA FA:    dict chiave -> Semaphore creato al primo uso.
+    ATTENZIONE: creazione del semaforo senza await in mezzo: sicura nel loop.
+    """
+    semafori: dict[str, asyncio.Semaphore] = {}
+
+    async def uno(x):
+        sem = semafori.setdefault(chiave(x), asyncio.Semaphore(max_per_chiave))
+        async with sem:
+            return await fn(x)
+    return await ok_e_falliti(uno, items)
+
+
+async def pipeline_a_stadi(items: Iterable, stadio1: Callable[[Any], Awaitable],
+                           stadio2: Callable[[Any], Awaitable], n_worker: int = 3) -> list:
+    """
+    USA QUANDO: più fasi (scarica -> elabora -> salva) che devono lavorare in
+                parallelo tra loro, ognuna con i suoi worker.
+    COSA FA:    due asyncio.Queue in catena; N worker per stadio; i sentinel None
+                si propagano: quando tutti i worker dello stadio 1 finiscono,
+                lo stadio 2 riceve un sentinel per worker.
+    ATTENZIONE: code limitate (maxsize) = backpressure tra gli stadi.
+    """
+    q1: asyncio.Queue = asyncio.Queue(maxsize=10)
+    q2: asyncio.Queue = asyncio.Queue(maxsize=10)
+    out: list = []
+
+    async def produttore():
+        for x in items:
+            await q1.put(x)
+        for _ in range(n_worker):
+            await q1.put(None)
+
+    async def worker1():
+        while (x := await q1.get()) is not None:
+            await q2.put(await stadio1(x))
+
+    async def worker2():
+        while (x := await q2.get()) is not None:
+            out.append(await stadio2(x))
+
+    async def stadio1_completo():
+        await asyncio.gather(*(worker1() for _ in range(n_worker)))
+        for _ in range(n_worker):
+            await q2.put(None)
+
+    await asyncio.gather(produttore(), stadio1_completo(), *(worker2() for _ in range(n_worker)))
+    return out
+
+
+async def avvia_tutti_insieme(fn: Callable[[int], Awaitable], n: int) -> list:
+    """
+    USA QUANDO: N coroutine devono partire tutte quando arriva un segnale
+                (es. "via!" dopo il setup), o aspettare che qualcosa sia pronto.
+    COSA FA:    asyncio.Event: le coroutine fanno await evento.wait(); evento.set()
+                le sblocca tutte.
+    ATTENZIONE: Event resta "set" finché non chiami clear().
+    """
+    via = asyncio.Event()
+
+    async def uno(i):
+        await via.wait()
+        return await fn(i)
+    tasks = [asyncio.create_task(uno(i)) for i in range(n)]
+    await asyncio.sleep(0.01)       # setup...
+    via.set()
+    return await asyncio.gather(*tasks)
+
+
+_TASK_IN_BACKGROUND: set[asyncio.Task] = set()
+
+
+def lancia_in_background(coro: Awaitable) -> asyncio.Task:
+    """
+    USA QUANDO: "fire and forget": avviare un lavoro (log, notifica, metrica)
+                senza aspettarlo.
+    COSA FA:    create_task + conserva un riferimento forte in un set e lo rimuove
+                a fine task; logga l'eccezione se il task fallisce.
+    ATTENZIONE: senza riferimento il task può essere garbage-collected a metà;
+                un'eccezione non osservata finisce solo in un warning.
+    """
+    task = asyncio.ensure_future(coro)
+    _TASK_IN_BACKGROUND.add(task)
+
+    def fine(t: asyncio.Task):
+        _TASK_IN_BACKGROUND.discard(t)
+        if not t.cancelled() and t.exception():
+            print(f"   [background] errore: {t.exception()!r}")
+    task.add_done_callback(fine)
+    return task
+
+
+def chiama_async_da_codice_sync(coro_fn: Callable[[], Awaitable]) -> Any:
+    """
+    USA QUANDO: sei in codice SINCRONO (script, test, vecchia libreria) e devi
+                usare una funzione async.
+    COSA FA:    asyncio.run(coro_fn()): crea un loop, esegue, lo chiude.
+    ATTENZIONE: non funziona se un loop è già in esecuzione nello stesso thread
+                (Jupyter, dentro async def): lì usa await. Da un ALTRO thread verso
+                un loop esistente: asyncio.run_coroutine_threadsafe(coro, loop).result().
+    """
+    return asyncio.run(coro_fn())
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 async def demo() -> None:
@@ -442,6 +588,43 @@ async def demo() -> None:
     print(f"{'una_sola_volta_per_chiave':<30} 10 richieste -> {chiamate['n']} chiamata")
 
 
+async def demo_extra() -> None:
+    random.seed(2)
+    ids = list(range(1, 11))
+
+    async def instabile(x):
+        await asyncio.sleep(0.05)
+        if x in FALLISCONO:
+            raise ConnectionError("giù")
+        if random.random() < 0.4:
+            raise TimeoutError("temporaneo")
+        return x
+    inizio = time.perf_counter()
+    r = await _riassumi(parallelo_con_retry(instabile, ids, max_contemporanee=3, tentativi=4))
+    print(f"{'parallelo_con_retry':<30} {time.perf_counter() - inizio:5.2f}s  {r}")
+    urls = [f"https://{h}/p{i}" for h in ("a.com", "b.com") for i in range(4)]
+    inizio = time.perf_counter()
+    r = await _riassumi(limite_per_chiave(lambda u: asyncio.sleep(0.1, u), urls, lambda u: u.split("/")[2], 2))
+    print(f"{'limite_per_chiave (2/host)':<30} {time.perf_counter() - inizio:5.2f}s  {r}")
+
+    async def raddoppia(x):
+        await asyncio.sleep(0.02)
+        return x * 2
+
+    async def piu_uno(x):
+        await asyncio.sleep(0.02)
+        return x + 1
+    print(f"{'pipeline_a_stadi':<30} {sorted(await pipeline_a_stadi(range(6), raddoppia, piu_uno))}")
+    print(f"{'avvia_tutti_insieme':<30} {await avvia_tutti_insieme(raddoppia, 4)}")
+
+    async def fallisce():
+        raise ValueError("ops")
+    lancia_in_background(raddoppia(1))
+    lancia_in_background(fallisce())
+    await asyncio.sleep(0.05)
+    print(f"{'lancia_in_background':<30} task ancora vivi: {len(_TASK_IN_BACKGROUND)}")
+
+
 async def _riassumi(coro):
     ok, ko = await coro
     return f"ok={len(ok)} falliti={sorted(ko)}"
@@ -449,3 +632,5 @@ async def _riassumi(coro):
 
 if __name__ == "__main__":
     asyncio.run(demo())
+    asyncio.run(demo_extra())
+    print(f"{'chiama_async_da_codice_sync':<30} {chiama_async_da_codice_sync(lambda: scarica(1))}")

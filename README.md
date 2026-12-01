@@ -63,7 +63,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 02. Multiprocessing & the GIL
 
-**Menu casi d'uso:** [`00_ricette_multiprocessing.py`](02_multiprocessing/00_ricette_multiprocessing.py) (11 casi, tabella in [02_multiprocessing/README.md](02_multiprocessing/README.md))
+**Menu casi d'uso:** [`00_ricette_multiprocessing.py`](02_multiprocessing/00_ricette_multiprocessing.py) (16 casi, tabella in [02_multiprocessing/README.md](02_multiprocessing/README.md))
 
 Approfondimenti (`approfondimenti/`):
 
@@ -74,7 +74,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 03. Asyncio
 
-**Menu casi d'uso:** [`00_ricette_asyncio.py`](03_asyncio/00_ricette_asyncio.py) (17 casi, tabella in [03_asyncio/README.md](03_asyncio/README.md))
+**Menu casi d'uso:** [`00_ricette_asyncio.py`](03_asyncio/00_ricette_asyncio.py) (23 casi, tabella in [03_asyncio/README.md](03_asyncio/README.md))
 
 Approfondimenti (`approfondimenti/`):
 

@@ -8,22 +8,32 @@ Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci 
 
 | Caso d'uso: usa quando… | Funzione |
 |---|---|
-| lavoro CPU-bound (calcoli, parsing, compressione, immagini) su tanti elementi indipendenti. | [`parallelo_cpu()`](00_ricette_multiprocessing.py#L51) |
-| hai MOLTI task piccoli (migliaia/milioni di elementi veloci). | [`parallelo_cpu_tanti_piccoli()`](00_ricette_multiprocessing.py#L63) |
-| alcuni calcoli possono sollevare eccezioni e vuoi comunque tutti i risultati, separati in riusciti e falliti. | [`parallelo_cpu_ok_e_falliti()`](00_ricette_multiprocessing.py#L76) |
-| vuoi processare i risultati appena pronti senza tenerli tutti in memoria e non ti interessa l'ordine. | [`parallelo_cpu_risultati_in_streaming()`](00_ricette_multiprocessing.py#L95) |
-| devi aggregare tanti dati (contare parole, sommare statistiche) in parallelo. | [`map_reduce()`](00_ricette_multiprocessing.py#L109) |
-| un calcolo potrebbe non terminare (input patologico) e vuoi ucciderlo davvero dopo N secondi. | [`con_timeout()`](00_ricette_multiprocessing.py#L131) |
+| lavoro CPU-bound (calcoli, parsing, compressione, immagini) su tanti elementi indipendenti. | [`parallelo_cpu()`](00_ricette_multiprocessing.py#L59) |
+| hai MOLTI task piccoli (migliaia/milioni di elementi veloci). | [`parallelo_cpu_tanti_piccoli()`](00_ricette_multiprocessing.py#L71) |
+| alcuni calcoli possono sollevare eccezioni e vuoi comunque tutti i risultati, separati in riusciti e falliti. | [`parallelo_cpu_ok_e_falliti()`](00_ricette_multiprocessing.py#L84) |
+| vuoi processare i risultati appena pronti senza tenerli tutti in memoria e non ti interessa l'ordine. | [`parallelo_cpu_risultati_in_streaming()`](00_ricette_multiprocessing.py#L103) |
+| devi aggregare tanti dati (contare parole, sommare statistiche) in parallelo. | [`map_reduce()`](00_ricette_multiprocessing.py#L117) |
+| un calcolo potrebbe non terminare (input patologico) e vuoi ucciderlo davvero dopo N secondi. | [`con_timeout()`](00_ricette_multiprocessing.py#L139) |
 
 **2. RISORSE E STATO TRA PROCESSI**
 
 | Caso d'uso: usa quando… | Funzione |
 |---|---|
-| ogni processo ha bisogno di una risorsa costosa (modello ML, connessione, dizionario grande) da caricare UNA volta, non per item. | [`risorsa_costosa_per_processo()`](00_ricette_multiprocessing.py#L175) |
-| devi davvero condividere un numero tra processi (contatore globale). | [`contatore_condiviso_tra_processi()`](00_ricette_multiprocessing.py#L193) |
-| più processi devono scrivere in una struttura dati comune (dict, list). | [`dizionario_condiviso_tra_processi()`](00_ricette_multiprocessing.py#L213) |
-| pipeline producer/consumer con lavoro CPU pesante per item. | [`producer_consumer_processi()`](00_ricette_multiprocessing.py#L235) |
-| non sai se usare thread, processi o asyncio. | [`scegli_thread_o_processi()`](00_ricette_multiprocessing.py#L257) |
+| ogni processo ha bisogno di una risorsa costosa (modello ML, connessione, dizionario grande) da caricare UNA volta, non per item. | [`risorsa_costosa_per_processo()`](00_ricette_multiprocessing.py#L183) |
+| devi davvero condividere un numero tra processi (contatore globale). | [`contatore_condiviso_tra_processi()`](00_ricette_multiprocessing.py#L201) |
+| più processi devono scrivere in una struttura dati comune (dict, list). | [`dizionario_condiviso_tra_processi()`](00_ricette_multiprocessing.py#L221) |
+| pipeline producer/consumer con lavoro CPU pesante per item. | [`producer_consumer_processi()`](00_ricette_multiprocessing.py#L243) |
+| non sai se usare thread, processi o asyncio. | [`scegli_thread_o_processi()`](00_ricette_multiprocessing.py#L265) |
+
+**3. ALTRI CASI TIPICI**
+
+| Caso d'uso: usa quando… | Funzione |
+|---|---|
+| la funzione da parallelizzare prende PIÙ argomenti. | [`piu_argomenti()`](00_ricette_multiprocessing.py#L284) |
+| lavoro in processi che può fallire in modo temporaneo e va riprovato. | [`parallelo_cpu_con_retry()`](00_ricette_multiprocessing.py#L305) |
+| "tutto o niente": al primo errore non ha senso continuare. | [`parallelo_cpu_stop_al_primo_errore()`](00_ricette_multiprocessing.py#L318) |
+| calcoli lunghi in processi e vuoi mostrare l'avanzamento. | [`parallelo_cpu_con_progresso()`](00_ricette_multiprocessing.py#L336) |
+| un array GRANDE deve essere letto da più processi e copiarlo (pickle) a ciascuno costerebbe troppo. | [`memoria_condivisa_grande_array()`](00_ricette_multiprocessing.py#L365) |
 
 ## Approfondimenti (cartella approfondimenti/: teoria + livelli L1/L2/L3)
 
