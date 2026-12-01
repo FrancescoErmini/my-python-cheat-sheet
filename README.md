@@ -8,7 +8,7 @@ Runnable Python examples organised **by topic**. Every file:
 
 Standard library only, Python 3.11+. Optional: `pip install pydantic` (08_oop/dataclass_vs_pydantic L3). Run everything: `python run_all.py`.
 
-**Come usarlo in colloquio:** apri la cartella dell'argomento (es. `01_threading`): il suo README è un **menu di casi d'uso** ("usa quando…" → funzione). Ogni cartella ha un file `00_ricette_*.py` con una funzione per caso d'uso e, sotto ogni firma, **USA QUANDO / COSA FA / ATTENZIONE**. Teoria ed esempi a livelli L1/L2/L3 sono nella sottocartella `approfondimenti/`.
+**Come usarlo in colloquio:** apri la cartella dell'argomento (es. `01_threading`). Se non ricordi le basi, apri prima `00_caso_base.md` (l'idea, lo scheletro, le 3 domande). Il README della cartella è un **menu di casi d'uso** ("usa quando…" → funzione). Ogni cartella ha un file `00_ricette_*.py` con una funzione per caso d'uso e, sotto ogni firma, **USA QUANDO / COSA FA / ATTENZIONE**. Teoria ed esempi a livelli L1/L2/L3 sono nella sottocartella `approfondimenti/`.
 
 **Find fast:** on GitHub press `t` and type a word (`lock`, `semaphore`, `lru`, `retry`), or Ctrl+F the keyword index at the bottom.
 
@@ -46,6 +46,8 @@ Un solo scenario per file, risolto **parte per parte** dal caso semplice al più
 
 ## 01. Threading
 
+**Parti da qui:** [caso base](01_threading/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_threading.py`](01_threading/00_ricette_threading.py) (21 casi, tabella in [01_threading/README.md](01_threading/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -63,6 +65,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 02. Multiprocessing & the GIL
 
+**Parti da qui:** [caso base](02_multiprocessing/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_multiprocessing.py`](02_multiprocessing/00_ricette_multiprocessing.py) (16 casi, tabella in [02_multiprocessing/README.md](02_multiprocessing/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -73,6 +77,8 @@ Approfondimenti (`approfondimenti/`):
 | threads vs processes vs asyncio | I/O-bound: asyncio or threads. CPU-bound: processes. | [`02_threads_vs_processes_vs_asyncio.py`](02_multiprocessing/approfondimenti/02_threads_vs_processes_vs_asyncio.py) |
 
 ## 03. Asyncio
+
+**Parti da qui:** [caso base](03_asyncio/00_caso_base.md) (spiegazione semplice + scheletro)
 
 **Menu casi d'uso:** [`00_ricette_asyncio.py`](03_asyncio/00_ricette_asyncio.py) (23 casi, tabella in [03_asyncio/README.md](03_asyncio/README.md))
 
@@ -87,6 +93,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 04. Generators & iterators
 
+**Parti da qui:** [caso base](04_generators_iterators/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_generatori.py`](04_generators_iterators/00_ricette_generatori.py) (15 casi, tabella in [04_generators_iterators/README.md](04_generators_iterators/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -98,6 +106,8 @@ Approfondimenti (`approfondimenti/`):
 
 ## 05. Context managers
 
+**Parti da qui:** [caso base](05_context_managers/00_caso_base.md) (spiegazione semplice + scheletro)
+
 **Menu casi d'uso:** [`00_ricette_context_manager.py`](05_context_managers/00_ricette_context_manager.py) (14 casi, tabella in [05_context_managers/README.md](05_context_managers/README.md))
 
 Approfondimenti (`approfondimenti/`):
@@ -107,6 +117,8 @@ Approfondimenti (`approfondimenti/`):
 | __enter__/__exit__, contextmanager, ExitStack | Acquire -> use -> release. Guaranteed cleanup. | [`01_context_managers.py`](05_context_managers/approfondimenti/01_context_managers.py) |
 
 ## 06. Decorators
+
+**Parti da qui:** [caso base](06_decorators/00_caso_base.md) (spiegazione semplice + scheletro)
 
 **Menu casi d'uso:** [`00_ricette_decoratori.py`](06_decorators/00_ricette_decoratori.py) (17 casi, tabella in [06_decorators/README.md](06_decorators/README.md))
 

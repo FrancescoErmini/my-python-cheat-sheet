@@ -31,7 +31,7 @@ out = ["# My Python Cheat Sheet", "",
 "- has code in **3 levels: L1 basic → L2 variant → L3 production twist**",
 "- runs on its own: `python 01_threading/00_ricette_threading.py`", "",
 "Standard library only, Python 3.11+. Optional: `pip install pydantic` (08_oop/dataclass_vs_pydantic L3). Run everything: `python run_all.py`.", "",
-"**Come usarlo in colloquio:** apri la cartella dell'argomento (es. `01_threading`): il suo README è un **menu di casi d'uso** (\"usa quando…\" → funzione). Ogni cartella ha un file `00_ricette_*.py` con una funzione per caso d'uso e, sotto ogni firma, **USA QUANDO / COSA FA / ATTENZIONE**. Teoria ed esempi a livelli L1/L2/L3 sono nella sottocartella `approfondimenti/`.", "",
+"**Come usarlo in colloquio:** apri la cartella dell'argomento (es. `01_threading`). Se non ricordi le basi, apri prima `00_caso_base.md` (l'idea, lo scheletro, le 3 domande). Il README della cartella è un **menu di casi d'uso** (\"usa quando…\" → funzione). Ogni cartella ha un file `00_ricette_*.py` con una funzione per caso d'uso e, sotto ogni firma, **USA QUANDO / COSA FA / ATTENZIONE**. Teoria ed esempi a livelli L1/L2/L3 sono nella sottocartella `approfondimenti/`.", "",
 "**Find fast:** on GitHub press `t` and type a word (`lock`, `semaphore`, `lru`, `retry`), or Ctrl+F the keyword index at the bottom.", "",
 "## Esercizi progressivi (start here)", "",
 "Un solo scenario per file, risolto **parte per parte** dal caso semplice al più complesso, con commenti in italiano su cosa cambia a ogni passo e i tempi stampati. Testo dell'esercizio in cima a ogni file.", "",
@@ -48,6 +48,8 @@ for folder, (t, desc) in titles.items():
 kwindex, qmap = {}, []
 for folder, (t, desc) in titles.items():
     out += ["", f"## {folder[:2]}. {t}", ""]
+    if (root / folder / "00_caso_base.md").exists():
+        out += [f"**Parti da qui:** [caso base]({folder}/00_caso_base.md) (spiegazione semplice + scheletro)", ""]
     for ric in sorted((root / folder).glob("00_ricette_*.py")):
         n = len(re.findall(r"^\s+USA QUANDO:", ric.read_text(), re.M))
         out += [f"**Menu casi d'uso:** [`{ric.name}`]({folder}/{ric.name}) ({n} casi, tabella in [{folder}/README.md]({folder}/README.md))", ""]

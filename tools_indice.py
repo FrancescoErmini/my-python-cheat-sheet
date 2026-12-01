@@ -57,6 +57,10 @@ for folder in sorted(ROOT.glob("[0-9][0-9]_*")):
     righe = [f"# {folder.name}", "",
              "Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci sono "
              "**USA QUANDO / COSA FA / ATTENZIONE**. Ogni file gira da solo con `python <file>`.", ""]
+    if (folder / "00_caso_base.md").exists():
+        righe += ["## 👉 Parti da qui: [il caso base](00_caso_base.md)", "",
+                  "L'idea con un esempio di tutti i giorni, le operazioni essenziali, lo scheletro "
+                  "che si ripete sempre, cosa succede passo per passo e le 3 domande che confondono.", ""]
     for ric in sorted(folder.glob("00_ricette_*.py")):
         righe += [f"## Ricette: [`{ric.name}`]({ric.name})"] + tabella(voci(ric), ric.name) + [""]
     altri = sorted((folder / "approfondimenti").glob("*.py")) + [f for f in sorted(folder.glob("*.py")) if not f.name.startswith("00_")]

@@ -2,6 +2,10 @@
 
 Apri la ricetta, trova il tuo caso d'uso, clicca la funzione: sotto la firma ci sono **USA QUANDO / COSA FA / ATTENZIONE**. Ogni file gira da solo con `python <file>`.
 
+## 👉 Parti da qui: [il caso base](00_caso_base.md)
+
+L'idea con un esempio di tutti i giorni, le operazioni essenziali, lo scheletro che si ripete sempre, cosa succede passo per passo e le 3 domande che confondono.
+
 ## Ricette: [`00_ricette_decoratori.py`](00_ricette_decoratori.py)
 
 **1. OSSERVARE**
