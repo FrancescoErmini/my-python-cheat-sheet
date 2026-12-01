@@ -30,6 +30,14 @@ INDICE (caso d'uso -> funzione)
   - con_o_senza_parentesi()                vuoi poter scrivere sia @deco che @deco(prefisso="...").
   - registra()                             plugin, comandi, handler di eventi o route: vuoi registrare funzioni per nome e chiamarle da configurazione/input.
   - singleton()                            una classe deve avere UNA sola istanza (config, pool, client condiviso).
+
+4. ALTRI CASI TIPICI
+
+  - con_timeout()                          una funzione SINCRONA non deve bloccare il chiamante oltre N secondi.
+  - richiede_ruolo()                       controllo di permessi/autenticazione prima di eseguire una funzione (come i decoratori delle route nei web framework).
+  - inietta_connessione()                  molte funzioni hanno bisogno della stessa risorsa (connessione DB, client) aperta e chiusa correttamente attorno alla chiamata.
+  - misura_metodi()                        applicare lo stesso decoratore a TUTTI i metodi di una classe.
+  - ordine_dei_decoratori()                ti chiedono "in che ordine vengono applicati/eseguiti più decoratori?".
 <!-- /INDICE -->
 """
 import asyncio
@@ -271,6 +279,115 @@ def singleton(cls):
 
 
 # =============================================================================
+# 4. ALTRI CASI TIPICI
+# =============================================================================
+def con_timeout(secondi: float):
+    """
+    USA QUANDO: una funzione SINCRONA non deve bloccare il chiamante oltre N secondi.
+    COSA FA:    la esegue in un thread e aspetta future.result(timeout); allo scadere
+                solleva TimeoutError.
+    ATTENZIONE: il thread continua in background (non si può uccidere). Per async:
+                asyncio.timeout. Per uccidere davvero: un processo.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import TimeoutError as FuturesTimeout
+
+    def decoratore(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            pool = ThreadPoolExecutor(1)
+            try:
+                return pool.submit(fn, *args, **kwargs).result(timeout=secondi)
+            except FuturesTimeout:
+                raise TimeoutError(f"{fn.__name__} oltre {secondi}s") from None
+            finally:
+                pool.shutdown(wait=False)
+        return wrapper
+    return decoratore
+
+
+def richiede_ruolo(ruolo: str):
+    """
+    USA QUANDO: controllo di permessi/autenticazione prima di eseguire una funzione
+                (come i decoratori delle route nei web framework).
+    COSA FA:    legge l'utente dal primo argomento e solleva PermissionError se non
+                ha il ruolo.
+    ATTENZIONE: funziona anche sui METODI se l'utente è il secondo argomento: adatta
+                la posizione (args[1] dopo self).
+    """
+    def decoratore(fn):
+        @functools.wraps(fn)
+        def wrapper(utente: dict, *args, **kwargs):
+            if ruolo not in utente.get("ruoli", []):
+                raise PermissionError(f"{utente.get('nome')} non ha il ruolo {ruolo}")
+            return fn(utente, *args, **kwargs)
+        return wrapper
+    return decoratore
+
+
+def inietta_connessione(fabbrica: Callable[[], Any]):
+    """
+    USA QUANDO: molte funzioni hanno bisogno della stessa risorsa (connessione DB,
+                client) aperta e chiusa correttamente attorno alla chiamata.
+    COSA FA:    apre la risorsa, la passa come keyword `conn`, la chiude in finally.
+    ATTENZIONE: la firma della funzione deve accettare `conn`.
+    """
+    def decoratore(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            conn = fabbrica()
+            try:
+                return fn(*args, conn=conn, **kwargs)
+            finally:
+                conn.close()
+        return wrapper
+    return decoratore
+
+
+def misura_metodi(cls):
+    """
+    USA QUANDO: applicare lo stesso decoratore a TUTTI i metodi di una classe.
+    COSA FA:    decoratore di classe: scorre gli attributi e avvolge ogni metodo
+                pubblico con cronometra.
+    ATTENZIONE: salta i dunder (__init__ ecc.) e gli attributi non funzione.
+    """
+    for nome, attr in list(vars(cls).items()):
+        if callable(attr) and not nome.startswith("_"):
+            setattr(cls, nome, cronometra(attr))
+    return cls
+
+
+def ordine_dei_decoratori() -> list[str]:
+    """
+    USA QUANDO: ti chiedono "in che ordine vengono applicati/eseguiti più decoratori?".
+    COSA FA:    @a sopra @b sopra def f  ==  f = a(b(f)). Applicati dal BASSO verso
+                l'alto; eseguiti dall'ALTO (a entra per primo, esce per ultimo).
+    ATTENZIONE: @cronometra sopra @riprova misura tutti i tentativi; sotto, ognuno.
+    """
+    traccia: list[str] = []
+
+    def etichetta(nome):
+        def deco(fn):
+            traccia.append(f"applico {nome}")
+
+            @functools.wraps(fn)
+            def w(*a):
+                traccia.append(f"entro {nome}")
+                r = fn(*a)
+                traccia.append(f"esco {nome}")
+                return r
+            return w
+        return deco
+
+    @etichetta("A")
+    @etichetta("B")
+    def f():
+        traccia.append("f")
+    f()
+    return traccia
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 @cronometra
@@ -348,6 +465,39 @@ class Config:
         self.valori = {"debug": True}
 
 
+@con_timeout(0.1)
+def bloccante(s: float) -> str:
+    time.sleep(s)
+    return "finita"
+
+
+@richiede_ruolo("admin")
+def cancella_tutto(utente: dict) -> str:
+    return "cancellato"
+
+
+class ConnFinta:
+    aperte = 0
+
+    def __init__(self) -> None:
+        ConnFinta.aperte += 1
+
+    def close(self) -> None:
+        ConnFinta.aperte -= 1
+
+
+@inietta_connessione(ConnFinta)
+def conta_ordini(cliente: str, conn: ConnFinta) -> str:
+    return f"ordini di {cliente} (connessioni aperte ora: {ConnFinta.aperte})"
+
+
+@misura_metodi
+class Servizio:
+    def lavora(self) -> str:
+        time.sleep(0.01)
+        return "fatto"
+
+
 if __name__ == "__main__":
     print("cronometra:", lenta(2), "| nome/doc conservati:", lenta.__name__, lenta.__doc__)
     dividi(1, 2)
@@ -374,3 +524,16 @@ if __name__ == "__main__":
     print("con_o_senza_parentesi:", a(), "|", b())
     print("registra:", REGISTRO["csv"]([1, 2, 3]))
     print("singleton:", Config() is Config())
+    print("con_timeout:", bloccante(0.01), end=" | ")
+    try:
+        bloccante(0.5)
+    except TimeoutError as e:
+        print(e)
+    print("richiede_ruolo:", cancella_tutto({"nome": "ann", "ruoli": ["admin"]}), end=" | ")
+    try:
+        cancella_tutto({"nome": "bob", "ruoli": []})
+    except PermissionError as e:
+        print(e)
+    print("inietta_connessione:", conta_ordini("ann"), "| dopo:", ConnFinta.aperte)
+    print("misura_metodi:", Servizio().lavora())
+    print("ordine_dei_decoratori:", ordine_dei_decoratori())

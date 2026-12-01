@@ -108,7 +108,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 06. Decorators
 
-**Menu casi d'uso:** [`00_ricette_decoratori.py`](06_decorators/00_ricette_decoratori.py) (12 casi, tabella in [06_decorators/README.md](06_decorators/README.md))
+**Menu casi d'uso:** [`00_ricette_decoratori.py`](06_decorators/00_ricette_decoratori.py) (17 casi, tabella in [06_decorators/README.md](06_decorators/README.md))
 
 Approfondimenti (`approfondimenti/`):
 
@@ -160,7 +160,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 10. Resilience
 
-**Menu casi d'uso:** [`00_ricette_resilience.py`](10_resilience/00_ricette_resilience.py) (12 casi, tabella in [10_resilience/README.md](10_resilience/README.md))
+**Menu casi d'uso:** [`00_ricette_resilience.py`](10_resilience/00_ricette_resilience.py) (17 casi, tabella in [10_resilience/README.md](10_resilience/README.md))
 
 Approfondimenti (`approfondimenti/`):
 
@@ -174,7 +174,7 @@ Approfondimenti (`approfondimenti/`):
 
 ## 11. Caching
 
-**Menu casi d'uso:** [`00_ricette_caching.py`](11_caching/00_ricette_caching.py) (8 casi, tabella in [11_caching/README.md](11_caching/README.md))
+**Menu casi d'uso:** [`00_ricette_caching.py`](11_caching/00_ricette_caching.py) (15 casi, tabella in [11_caching/README.md](11_caching/README.md))
 
 Approfondimenti (`approfondimenti/`):
 

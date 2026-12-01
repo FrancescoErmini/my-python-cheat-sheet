@@ -30,6 +30,14 @@ INDICE (caso d'uso -> funzione)
 4. NON FARE DUE VOLTE LA STESSA OPERAZIONE
 
   - Idempotenza                            il client può ripetere una richiesta (retry, doppio click) e l'operazione non deve essere eseguita due volte (pagamento, report).
+
+5. COMBINAZIONI E PATTERN AVANZATI
+
+  - chiamata_resiliente()                  il pacchetto completo per una chiamata esterna: retry sugli errori temporanei, circuit breaker per non martellare un servizio giù, fallback se proprio non va.
+  - richiesta_hedged()                     latenza di coda (p99) alta: ogni tanto una richiesta è lentissima e vuoi tagliare i tempi peggiori.
+  - Scadenza                               una richiesta attraversa più passi/servizi e il tempo TOTALE è limitato (es. 2s per tutta la richiesta HTTP).
+  - degrada_con_grazia()                   meglio un dato vecchio che un errore (raccomandazioni, prezzi indicativi).
+  - health_check()                         endpoint /health o readiness: verificare in parallelo che DB, cache, API esterne rispondano.
 <!-- /INDICE -->
 """
 import asyncio
@@ -326,6 +334,123 @@ class Idempotenza:
 
 
 # =============================================================================
+# 5. COMBINAZIONI E PATTERN AVANZATI
+# =============================================================================
+def chiamata_resiliente(fn: Callable[[], Any], breaker: "CircuitBreaker", tentativi: int = 3,
+                        fallback: Callable[[], Any] | None = None) -> Any:
+    """
+    USA QUANDO: il pacchetto completo per una chiamata esterna: retry sugli errori
+                temporanei, circuit breaker per non martellare un servizio giù,
+                fallback se proprio non va.
+    COSA FA:    ordine: fallback( breaker( retry( fn ) ) ). Il retry è DENTRO il
+                breaker: una "chiamata" fallita = tutti i tentativi falliti.
+    ATTENZIONE: con il circuito aperto si va subito al fallback senza retry.
+    """
+    def con_retry():
+        for i in range(tentativi):
+            try:
+                return fn()
+            except Exception as e:
+                if not e_temporaneo(e) or i == tentativi - 1:
+                    raise
+                time.sleep(random.uniform(0, 0.02 * 2 ** i))
+    try:
+        return breaker.chiama(con_retry)
+    except Exception:
+        if fallback is None:
+            raise
+        return fallback()
+
+
+def richiesta_hedged(fn: Callable[[], Any], ritardo: float = 0.1, copie: int = 2) -> Any:
+    """
+    USA QUANDO: latenza di coda (p99) alta: ogni tanto una richiesta è lentissima
+                e vuoi tagliare i tempi peggiori.
+    COSA FA:    lancia la richiesta; se non risponde entro `ritardo` ne lancia una
+                copia; restituisce la prima risposta valida.
+    ATTENZIONE: solo per operazioni idempotenti (letture); aumenta il carico.
+    """
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    pool = ThreadPoolExecutor(copie)
+    pendenti = {pool.submit(fn)}
+    try:
+        for i in range(copie):
+            finiti, pendenti = wait(pendenti, timeout=ritardo if i < copie - 1 else None,
+                                    return_when=FIRST_COMPLETED)
+            for f in finiti:
+                if f.exception() is None:
+                    return f.result()
+            if i < copie - 1:
+                pendenti.add(pool.submit(fn))
+        finiti, _ = wait(pendenti, return_when=FIRST_COMPLETED)
+        return next(iter(finiti)).result()
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+class Scadenza:
+    """
+    USA QUANDO: una richiesta attraversa più passi/servizi e il tempo TOTALE è
+                limitato (es. 2s per tutta la richiesta HTTP).
+    COSA FA:    calcola l'istante di fine una volta; ogni passo chiede rimanente()
+                e lo usa come timeout; scaduta() per fermarsi prima.
+    ATTENZIONE: passa il tempo rimanente ai servizi a valle (deadline propagation),
+                non un timeout fisso per ognuno.
+    """
+
+    def __init__(self, secondi: float) -> None:
+        self.fine = time.monotonic() + secondi
+
+    def rimanente(self) -> float:
+        return max(0.0, self.fine - time.monotonic())
+
+    def scaduta(self) -> bool:
+        return self.rimanente() == 0
+
+
+def degrada_con_grazia(principale: Callable[[], Any], cache: dict, chiave: str) -> tuple[str, Any]:
+    """
+    USA QUANDO: meglio un dato vecchio che un errore (raccomandazioni, prezzi indicativi).
+    COSA FA:    prova la fonte principale e aggiorna la cache; se fallisce restituisce
+                l'ultimo valore buono marcato come "stale".
+    ATTENZIONE: segnala al chiamante che il dato è vecchio.
+    """
+    try:
+        valore = principale()
+        cache[chiave] = valore
+        return "fresco", valore
+    except Exception:
+        if chiave in cache:
+            return "stale", cache[chiave]
+        raise
+
+
+def health_check(controlli: dict[str, Callable[[], Any]], timeout: float = 0.5) -> dict[str, str]:
+    """
+    USA QUANDO: endpoint /health o readiness: verificare in parallelo che DB, cache,
+                API esterne rispondano.
+    COSA FA:    esegue i controlli in thread con timeout ciascuno; restituisce
+                {nome: "ok" | "errore: ..." | "timeout"}.
+    ATTENZIONE: i controlli devono essere leggeri (SELECT 1, ping).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import TimeoutError as FuturesTimeout
+    pool = ThreadPoolExecutor(len(controlli))
+    futures = {nome: pool.submit(fn) for nome, fn in controlli.items()}
+    esito = {}
+    for nome, f in futures.items():
+        try:
+            f.result(timeout=timeout)
+            esito[nome] = "ok"
+        except FuturesTimeout:
+            esito[nome] = "timeout"
+        except Exception as e:
+            esito[nome] = f"errore: {e}"
+    pool.shutdown(wait=False, cancel_futures=True)
+    return esito
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
@@ -397,3 +522,19 @@ if __name__ == "__main__":
 
     idem = Idempotenza()
     print("Idempotenza:", idem.esegui("k1", lambda: "pagato 10€"), idem.esegui("k1", lambda: "pagato DI NUOVO"))
+
+    cb2 = CircuitBreaker(soglia=1, cooldown=5)
+    print("chiamata_resiliente:", chiamata_resiliente(instabile_n(2, TimeoutError()), cb2))
+    print("chiamata_resiliente con servizio giù:",
+          chiamata_resiliente(instabile_n(99, ConnectionError()), cb2, fallback=lambda: "fallback"),
+          "| stato", cb2.stato)
+    lente = iter([0.5, 0.05])
+    inizio = time.perf_counter()
+    print("richiesta_hedged:", richiesta_hedged(lambda: time.sleep(next(lente)) or "risposta", ritardo=0.1),
+          f"in {time.perf_counter() - inizio:.2f}s (invece di 0.5s)")
+    sc = Scadenza(0.2)
+    time.sleep(0.05)
+    print(f"Scadenza: rimangono {sc.rimanente():.2f}s, scaduta={sc.scaduta()}")
+    cache_prezzi: dict = {}
+    print("degrada_con_grazia:", degrada_con_grazia(lambda: 10, cache_prezzi, "p"), degrada_con_grazia(giu, cache_prezzi, "p"))
+    print("health_check:", health_check({"db": lambda: True, "api": giu, "lento": lambda: time.sleep(1)}, 0.1))

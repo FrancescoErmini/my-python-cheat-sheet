@@ -20,6 +20,15 @@ INDICE (caso d'uso -> funzione)
   - SingleFlight                           alla scadenza della cache arrivano 100 richieste per la stessa chiave e partono 100 chiamate costose (cache stampede).
   - get_or_load()                          lo schema completo "cache-aside" thread-safe: leggi dalla cache, se manca carica UNA volta sola e salva.
   - SingleFlightAsync                      lo stesso problema di stampede ma in codice asyncio.
+
+3. ALTRI CASI TIPICI
+
+  - chiave_cache()                         costruire la chiave di cache per chiamate con molti parametri (utente/tenant, modello, prompt, temperatura, lingua...).
+  - Repo                                   devi mettere in cache il risultato di un METODO (per istanza).
+  - CacheConNegativi                       molte richieste per chiavi che NON esistono (utente inesistente) martellano il DB a ogni miss.
+  - invalida_prefisso()                    un dato cambia e devi togliere dalla cache tutte le voci collegate (es. tutte le chiavi "utente:42:*").
+  - cache_async_ttl()                      memoizzare una funzione ASYNC (lru_cache non funziona: cacherebbe la coroutine) con scadenza e senza chiamate doppie concorrenti.
+  - cache_su_disco()                       risultati costosi da conservare tra un'esecuzione e l'altra (embedding, risposte API in sviluppo).
 <!-- /INDICE -->
 """
 import asyncio
@@ -212,6 +221,136 @@ class SingleFlightAsync:
 
 
 # =============================================================================
+# 3. ALTRI CASI TIPICI
+# =============================================================================
+def chiave_cache(*parti: Any, **parametri: Any) -> str:
+    """
+    USA QUANDO: costruire la chiave di cache per chiamate con molti parametri
+                (utente/tenant, modello, prompt, temperatura, lingua...).
+    COSA FA:    JSON con chiavi ordinate -> sha256: stessa richiesta = stessa chiave,
+                lunghezza fissa.
+    ATTENZIONE: includi TUTTO ciò che cambia il risultato (tenant e permessi
+                compresi) o rischi di mostrare dati di un utente a un altro.
+    """
+    import hashlib
+    import json
+    grezzo = json.dumps({"p": parti, "k": parametri}, sort_keys=True, default=str)
+    return hashlib.sha256(grezzo.encode()).hexdigest()
+
+
+class Repo:
+    """
+    USA QUANDO: devi mettere in cache il risultato di un METODO (per istanza).
+    COSA FA:    @functools.cached_property per attributi costosi senza argomenti;
+                un dict self._cache per metodi con argomenti (vedi cerca()).
+    ATTENZIONE: @lru_cache sui metodi tiene vive le istanze (self nella chiave):
+                memory leak.
+    """
+
+    def __init__(self, nome: str) -> None:
+        self.nome = nome
+        self._cache: dict = {}
+
+    @functools.cached_property
+    def statistiche(self) -> dict:
+        """
+        USA QUANDO: un attributo costoso da calcolare, una volta per ISTANZA.
+        COSA FA:    functools.cached_property: calcolato al primo accesso, poi salvato
+                    nell'istanza.
+        ATTENZIONE: non usare @lru_cache sui metodi: tiene vive le istanze (self è
+                    nella chiave) -> memory leak. Per metodi con argomenti usa un dict
+                    nell'istanza (vedi cerca()).
+        """
+        time.sleep(0.05)
+        return {"righe": 42}
+
+    def cerca(self, q: str) -> str:
+        if q not in self._cache:              # cache per istanza, muore con l'oggetto
+            self._cache[q] = f"{self.nome}:{q}"
+        return self._cache[q]
+
+
+class CacheConNegativi(TTLCache):
+    """
+    USA QUANDO: molte richieste per chiavi che NON esistono (utente inesistente)
+                martellano il DB a ogni miss.
+    COSA FA:    salva anche il "non trovato" (un sentinel) con TTL più breve.
+    ATTENZIONE: TTL corto per i negativi: l'elemento potrebbe essere creato a breve.
+    """
+    NON_TROVATO = object()
+
+    def __init__(self, capacita: int, ttl: float, ttl_negativi: float) -> None:
+        super().__init__(capacita, ttl)
+        self.negativi = TTLCache(capacita, ttl_negativi)
+
+    def get_or_load(self, k, carica: Callable[[], Any]) -> Any:
+        if (v := self.get(k)) is not None:
+            return v
+        if self.negativi.get(k) is self.NON_TROVATO:
+            return None
+        v = carica()
+        if v is None:
+            self.negativi.put(k, self.NON_TROVATO)
+        else:
+            self.put(k, v)
+        return v
+
+
+def invalida_prefisso(cache: TTLCache, prefisso: str) -> int:
+    """
+    USA QUANDO: un dato cambia e devi togliere dalla cache tutte le voci collegate
+                (es. tutte le chiavi "utente:42:*").
+    COSA FA:    rimuove le chiavi stringa che iniziano con il prefisso; restituisce quante.
+    ATTENZIONE: O(n) sulle chiavi; con Redis usa SCAN + DEL o tag/versioni nella chiave.
+                Alternativa: "versione" nella chiave (utente:42:v7) e incrementarla.
+    """
+    with cache.lock:
+        da_togliere = [k for k in cache.dati if isinstance(k, str) and k.startswith(prefisso)]
+        for k in da_togliere:
+            del cache.dati[k]
+    return len(da_togliere)
+
+
+def cache_async_ttl(ttl: float):
+    """
+    USA QUANDO: memoizzare una funzione ASYNC (lru_cache non funziona: cacherebbe
+                la coroutine) con scadenza e senza chiamate doppie concorrenti.
+    COSA FA:    dict chiave -> (scadenza, Task): le richieste concorrenti aspettano
+                lo stesso Task; dopo il TTL si ricalcola; i Task falliti vengono rimossi.
+    ATTENZIONE: vive in un solo event loop.
+    """
+    def deco(fn):
+        voci: dict = {}
+
+        @functools.wraps(fn)
+        async def wrapper(*args):
+            ora = time.monotonic()
+            voce = voci.get(args)
+            if voce is None or voce[0] < ora:
+                task = asyncio.ensure_future(fn(*args))
+                voci[args] = (ora + ttl, task)
+                task.add_done_callback(lambda t: voci.pop(args, None) if t.exception() else None)
+            return await asyncio.shield(voci[args][1])
+        return wrapper
+    return deco
+
+
+def cache_su_disco(path: str, chiave: str, calcola: Callable[[], Any]) -> Any:
+    """
+    USA QUANDO: risultati costosi da conservare tra un'esecuzione e l'altra
+                (embedding, risposte API in sviluppo).
+    COSA FA:    shelve (dict persistente su file, valori pickle): legge se c'è,
+                altrimenti calcola e salva.
+    ATTENZIONE: non thread/process-safe; per condividere tra processi usa SQLite o Redis.
+    """
+    import shelve
+    with shelve.open(path) as db:
+        if chiave not in db:
+            db[chiave] = calcola()
+        return db[chiave]
+
+
+# =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
@@ -258,3 +397,43 @@ if __name__ == "__main__":
         await asyncio.gather(*(sfa.esegui("k", lenta_async) for _ in range(20)))
         return c["n"]
     print("SingleFlightAsync: 20 coroutine ->", asyncio.run(demo_async()), "chiamata reale")
+
+    print("chiave_cache:", chiave_cache("tenant-a", "riassumi", modello="m1", temperatura=0)[:16],
+          "== stessa?", chiave_cache("tenant-a", "riassumi", temperatura=0, modello="m1") ==
+          chiave_cache("tenant-a", "riassumi", modello="m1", temperatura=0))
+    r = Repo("r1")
+    inizio = time.perf_counter()
+    r.statistiche; r.statistiche
+    print(f"cached_property: 2 accessi in {time.perf_counter() - inizio:.2f}s, cerca: {r.cerca('x')}")
+    n["c"] = 0
+
+    def utente_inesistente():
+        n["c"] += 1
+        return None
+    cn = CacheConNegativi(10, 60, 1)
+    [cn.get_or_load("utente:999", utente_inesistente) for _ in range(5)]
+    print("CacheConNegativi: 5 richieste per chiave inesistente ->", n["c"], "query al DB")
+    tc2 = TTLCache(10, 60)
+    for k in ("utente:42:profilo", "utente:42:ordini", "utente:7:profilo"):
+        tc2.put(k, 1)
+    print("invalida_prefisso:", invalida_prefisso(tc2, "utente:42:"), "rimosse, restano", list(tc2.dati))
+
+    async def demo_cache_async():
+        conta = {"n": 0}
+
+        @cache_async_ttl(ttl=0.1)
+        async def meteo(citta: str) -> str:
+            conta["n"] += 1
+            await asyncio.sleep(0.05)
+            return f"sole a {citta}"
+        await asyncio.gather(*(meteo("Roma") for _ in range(10)))
+        await meteo("Roma")
+        await asyncio.sleep(0.15)
+        await meteo("Roma")
+        return conta["n"]
+    print("cache_async_ttl: 12 chiamate (1 dopo TTL) ->", asyncio.run(demo_cache_async()), "reali")
+    import tempfile
+    import os
+    db_path = os.path.join(tempfile.mkdtemp(), "cache")
+    cache_su_disco(db_path, "k", lambda: "calcolato")
+    print("cache_su_disco:", cache_su_disco(db_path, "k", lambda: "NON ricalcolato"))
