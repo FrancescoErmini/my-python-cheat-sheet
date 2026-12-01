@@ -1,40 +1,40 @@
 """
-RICETTE MULTIPROCESSING - una funzione per ogni caso d'uso tipico
-==================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 02_multiprocessing/00_recipes_multiprocessing.py`
+MULTIPROCESSING RECIPES - one function per common use case
+==========================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 02_multiprocessing/00_recipes_multiprocessing.py`
 
-Processi = parallelismo VERO per lavoro CPU-bound in Python (ogni processo ha il suo GIL).
-Regole d'oro: funzioni a livello di modulo (pickle), argomenti/risultati serializzabili,
-e `if __name__ == "__main__":` nello script.
+Processes = REAL parallelism for CPU-bound Python work (each process has its own GIL).
+Golden rules: module-level functions (pickle), serialisable arguments/results,
+and `if __name__ == "__main__":` in the script.
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. ESEGUIRE CALCOLI IN PARALLELO
+1. RUN COMPUTATIONS IN PARALLEL
 
-  - parallelo_cpu()                        lavoro CPU-bound (calcoli, parsing, compressione, immagini) su tanti elementi indipendenti.
-  - parallelo_cpu_tanti_piccoli()          hai MOLTI task piccoli (migliaia/milioni di elementi veloci).
-  - parallelo_cpu_ok_e_falliti()           alcuni calcoli possono sollevare eccezioni e vuoi comunque tutti i risultati, separati in riusciti e falliti.
-  - parallelo_cpu_risultati_in_streaming() vuoi processare i risultati appena pronti senza tenerli tutti in memoria e non ti interessa l'ordine.
-  - map_reduce()                           devi aggregare tanti dati (contare parole, sommare statistiche) in parallelo.
-  - con_timeout()                          un calcolo potrebbe non terminare (input patologico) e vuoi ucciderlo davvero dopo N secondi.
+  - parallel_cpu()                         CPU-bound work (computation, parsing, compression, images) on many independent items.
+  - parallel_cpu_many_small()              you have MANY small tasks (thousands/millions of fast items).
+  - parallel_cpu_collect_errors()          some computations may raise and you still want every result, split into successes and failures.
+  - parallel_cpu_streaming_results()       you want to handle results as soon as they're ready without keeping them all in memory, and order doesn't matter.
+  - map_reduce()                           you need to aggregate lots of data (count words, sum statistics) in parallel.
+  - with_timeout()                         a computation might never finish (pathological input) and you want to really kill it after N seconds.
 
-2. RISORSE E STATO TRA PROCESSI
+2. RESOURCES AND STATE ACROSS PROCESSES
 
-  - risorsa_costosa_per_processo()         ogni processo ha bisogno di una risorsa costosa (modello ML, connessione, dizionario grande) da caricare UNA volta, non per item.
-  - contatore_condiviso_tra_processi()     devi davvero condividere un numero tra processi (contatore globale).
-  - dizionario_condiviso_tra_processi()    più processi devono scrivere in una struttura dati comune (dict, list).
-  - producer_consumer_processi()           pipeline producer/consumer con lavoro CPU pesante per item.
-  - scegli_thread_o_processi()             non sai se usare thread, processi o asyncio.
+  - expensive_resource_per_process()       each process needs an expensive resource (ML model, connection, large dictionary) loaded ONCE, not per item.
+  - shared_counter_across_processes()      you really need to share a number between processes (global counter).
+  - shared_dict_across_processes()         several processes must write into a common data structure (dict, list).
+  - producer_consumer_processes()          a producer/consumer pipeline with heavy CPU work per item.
+  - choose_threads_or_processes()          you're not sure whether to use threads, processes or asyncio.
 
-3. ALTRI CASI TIPICI
+3. OTHER COMMON CASES
 
-  - piu_argomenti()                        la funzione da parallelizzare prende PIÙ argomenti.
-  - parallelo_cpu_con_retry()              lavoro in processi che può fallire in modo temporaneo e va riprovato.
-  - parallelo_cpu_stop_al_primo_errore()   "tutto o niente": al primo errore non ha senso continuare.
-  - parallelo_cpu_con_progresso()          calcoli lunghi in processi e vuoi mostrare l'avanzamento.
-  - memoria_condivisa_grande_array()       un array GRANDE deve essere letto da più processi e copiarlo (pickle) a ciascuno costerebbe troppo.
+  - multiple_arguments()                   the function you parallelise takes SEVERAL arguments.
+  - parallel_cpu_with_retry()              work in processes that can fail transiently and should be retried.
+  - parallel_cpu_fail_fast()               "all or nothing": after the first error there is no point continuing.
+  - parallel_cpu_with_progress()           long computations in processes and you want to show progress.
+  - shared_memory_large_array()            a LARGE array must be read by several processes and copying it (pickle) to each one would be too expensive.
 <!-- /INDEX -->
 """
 import multiprocessing as mp
@@ -46,109 +46,109 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from typing import Any
 
 
-def cpu_pesante(n: int) -> int:
-    """Lavoro CPU finto per le demo."""
+def cpu_heavy(n: int) -> int:
+    """Fake CPU work for the demos."""
     if n < 0:
-        raise ValueError(f"n negativo: {n}")
+        raise ValueError(f"negative n: {n}")
     return sum(i * i for i in range(n))
 
 
 # =============================================================================
-# 1. ESEGUIRE CALCOLI IN PARALLELO
+# 1. RUN COMPUTATIONS IN PARALLEL
 # =============================================================================
-def parallelo_cpu(fn: Callable, items: Iterable, workers: int | None = None) -> list:
+def parallel_cpu(fn: Callable, items: Iterable, workers: int | None = None) -> list:
     """
-    USE WHEN:   lavoro CPU-bound (calcoli, parsing, compressione, immagini) su
-                tanti elementi indipendenti.
-    WHAT IT DOES:ProcessPoolExecutor.map -> risultati in ordine. workers=None usa os.cpu_count().
-    WATCH OUT:  al primo errore l'eccezione esce durante l'iterazione (come con i thread).
-                Per lavoro I/O usa i thread: i processi costano di più.
+    USE WHEN:     CPU-bound work (computation, parsing, compression, images) on
+                  many independent items.
+    WHAT IT DOES: ProcessPoolExecutor.map -> results in order. workers=None uses os.cpu_count().
+    WATCH OUT:    on the first error the exception surfaces while iterating (as with threads).
+                  For I/O work use threads: processes are more expensive.
     """
     with ProcessPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(fn, items))
 
 
-def parallelo_cpu_tanti_piccoli(fn: Callable, items: list, workers: int = 4,
-                                chunksize: int = 1000) -> list:
+def parallel_cpu_many_small(fn: Callable, items: list, workers: int = 4,
+                            chunksize: int = 1000) -> list:
     """
-    USE WHEN:   hai MOLTI task piccoli (migliaia/milioni di elementi veloci).
-    WHAT IT DOES:map con chunksize: invia gli elementi ai processi a blocchi,
-                riducendo l'overhead di comunicazione (pickle + IPC).
-    WATCH OUT:  chunksize=1 (default) con tanti item piccoli può essere più lento
-                della versione seriale.
+    USE WHEN:     you have MANY small tasks (thousands/millions of fast items).
+    WHAT IT DOES: map with chunksize: sends items to the processes in batches,
+                  reducing communication overhead (pickle + IPC).
+    WATCH OUT:    chunksize=1 (the default) with many small items can be slower
+                  than the serial version.
     """
     with ProcessPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(fn, items, chunksize=chunksize))
 
 
-def parallelo_cpu_ok_e_falliti(fn: Callable, items: Iterable, workers: int = 4) -> tuple[dict, dict]:
+def parallel_cpu_collect_errors(fn: Callable, items: Iterable, workers: int = 4) -> tuple[dict, dict]:
     """
-    USE WHEN:   alcuni calcoli possono sollevare eccezioni e vuoi comunque tutti
-                i risultati, separati in riusciti e falliti.
-    WHAT IT DOES:submit + as_completed; l'eccezione del processo figlio riemerge
-                in future.result() nel processo principale.
-    WATCH OUT:  l'eccezione deve essere serializzabile (pickle) per tornare indietro.
+    USE WHEN:     some computations may raise and you still want every result,
+                  split into successes and failures.
+    WHAT IT DOES: submit + as_completed; the child process's exception re-surfaces
+                  in future.result() in the main process.
+    WATCH OUT:    the exception must be picklable to travel back.
     """
-    ok, falliti = {}, {}
+    ok, failed = {}, {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fn, x): x for x in items}
         for fut in as_completed(futures):
             try:
                 ok[futures[fut]] = fut.result()
             except Exception as e:
-                falliti[futures[fut]] = e
-    return ok, falliti
+                failed[futures[fut]] = e
+    return ok, failed
 
 
-def parallelo_cpu_risultati_in_streaming(fn: Callable, items: Iterable, workers: int = 4) -> list:
+def parallel_cpu_streaming_results(fn: Callable, items: Iterable, workers: int = 4) -> list:
     """
-    USE WHEN:   vuoi processare i risultati appena pronti senza tenerli tutti in
-                memoria e non ti interessa l'ordine.
-    WHAT IT DOES:multiprocessing.Pool.imap_unordered: iteratore lazy dei risultati.
-    WATCH OUT:  Pool ha anche apply_async, starmap (più argomenti), imap (ordinato).
+    USE WHEN:     you want to handle results as soon as they're ready without keeping
+                  them all in memory, and order doesn't matter.
+    WHAT IT DOES: multiprocessing.Pool.imap_unordered: a lazy iterator over results.
+    WATCH OUT:    Pool also has apply_async, starmap (several args), imap (ordered).
     """
     out = []
     with mp.Pool(workers) as pool:
         for r in pool.imap_unordered(fn, items, chunksize=2):
-            out.append(r)                      # es. scrivi su file subito
+            out.append(r)                      # e.g. write to a file straight away
     return out
 
 
-def map_reduce(testi: list[str], workers: int = 4) -> Counter:
+def map_reduce(texts: list[str], workers: int = 4) -> Counter:
     """
-    USE WHEN:   devi aggregare tanti dati (contare parole, sommare statistiche)
-                in parallelo.
-    WHAT IT DOES:MAP: ogni processo restituisce un Counter parziale del suo blocco;
-                REDUCE: il main somma i Counter. Niente stato condiviso.
-    WATCH OUT:  è il modo PREFERITO di condividere risultati tra processi:
-                restituirli, non scrivere su variabili globali.
+    USE WHEN:     you need to aggregate lots of data (count words, sum statistics)
+                  in parallel.
+    WHAT IT DOES: MAP: each process returns a partial Counter for its chunk;
+                  REDUCE: main adds the Counters up. No shared state.
+    WATCH OUT:    this is the PREFERRED way to share results between processes:
+                  return them, don't write to global variables.
     """
-    blocchi = [testi[i::workers] for i in range(workers)]
+    chunks = [texts[i::workers] for i in range(workers)]
     with ProcessPoolExecutor(workers) as pool:
-        parziali = pool.map(conta_parole, blocchi)
-    return sum(parziali, Counter())
+        partials = pool.map(count_words, chunks)
+    return sum(partials, Counter())
 
 
-def conta_parole(blocco: list[str]) -> Counter:
+def count_words(chunk: list[str]) -> Counter:
     c: Counter = Counter()
-    for t in blocco:
+    for t in chunk:
         c.update(t.lower().split())
     return c
 
 
-def con_timeout(fn: Callable, x: Any, secondi: float) -> Any:
+def with_timeout(fn: Callable, x: Any, seconds: float) -> Any:
     """
-    USE WHEN:   un calcolo potrebbe non terminare (input patologico) e vuoi
-                ucciderlo davvero dopo N secondi.
-    WHAT IT DOES:lancia un mp.Process dedicato e lo termina (terminate) allo scadere;
-                il risultato torna tramite una mp.Queue.
-    WATCH OUT:  a differenza dei thread, i processi SI POSSONO uccidere.
-                future.result(timeout) del pool smette solo di aspettare.
+    USE WHEN:     a computation might never finish (pathological input) and you want
+                  to really kill it after N seconds.
+    WHAT IT DOES: starts a dedicated mp.Process and terminates it when time is up;
+                  the result comes back through an mp.Queue.
+    WATCH OUT:    unlike threads, processes CAN be killed.
+                  A pool's future.result(timeout) only stops waiting.
     """
     q: mp.Queue = mp.Queue()
-    p = mp.Process(target=_esegui_in_coda, args=(fn, x, q))
+    p = mp.Process(target=_run_into_queue, args=(fn, x, q))
     p.start()
-    p.join(secondi)
+    p.join(seconds)
     if p.is_alive():
         p.terminate()
         p.join()
@@ -156,78 +156,78 @@ def con_timeout(fn: Callable, x: Any, secondi: float) -> Any:
     return q.get()
 
 
-def _esegui_in_coda(fn, x, q) -> None:
+def _run_into_queue(fn, x, q) -> None:
     q.put(fn(x))
 
 
-def dormi_e_restituisci(s: float) -> str:
+def sleep_and_return(s: float) -> str:
     time.sleep(s)
-    return f"finito dopo {s}s"
+    return f"done after {s}s"
 
 
 # =============================================================================
-# 2. RISORSE E STATO TRA PROCESSI
+# 2. RESOURCES AND STATE ACROSS PROCESSES
 # =============================================================================
-_modello = None
+_model = None
 
 
-def _init_worker(nome: str) -> None:
-    global _modello
-    _modello = f"{nome} caricato nel processo {os.getpid()}"   # es. carica un modello ML
+def _init_worker(name: str) -> None:
+    global _model
+    _model = f"{name} loaded in process {os.getpid()}"   # e.g. load an ML model
 
 
-def _usa_modello(x: int) -> str:
-    return f"{x} -> {_modello is not None}"
+def _use_model(x: int) -> str:
+    return f"{x} -> {_model is not None}"
 
 
-def risorsa_costosa_per_processo(items: list, workers: int = 2) -> list:
+def expensive_resource_per_process(items: list, workers: int = 2) -> list:
     """
-    USE WHEN:   ogni processo ha bisogno di una risorsa costosa (modello ML,
-                connessione, dizionario grande) da caricare UNA volta, non per item.
-    WHAT IT DOES:ProcessPoolExecutor(initializer=..., initargs=...): l'initializer
-                gira una volta per processo e salva la risorsa in una globale del processo.
-    WATCH OUT:  la risorsa vive in OGNI processo (memoria x N).
+    USE WHEN:     each process needs an expensive resource (ML model, connection,
+                  large dictionary) loaded ONCE, not per item.
+    WHAT IT DOES: ProcessPoolExecutor(initializer=..., initargs=...): the initializer
+                  runs once per process and stores the resource in a process global.
+    WATCH OUT:    the resource lives in EVERY process (memory x N).
     """
-    with ProcessPoolExecutor(workers, initializer=_init_worker, initargs=("modello-v1",)) as pool:
-        return list(pool.map(_usa_modello, items))
+    with ProcessPoolExecutor(workers, initializer=_init_worker, initargs=("model-v1",)) as pool:
+        return list(pool.map(_use_model, items))
 
 
-def _incrementa(contatore, n: int) -> None:
+def _increment(counter, n: int) -> None:
     for _ in range(n):
-        with contatore.get_lock():
-            contatore.value += 1
+        with counter.get_lock():
+            counter.value += 1
 
 
-def contatore_condiviso_tra_processi(n_processi: int = 4, n: int = 1000) -> int:
+def shared_counter_across_processes(n_processes: int = 4, n: int = 1000) -> int:
     """
-    USE WHEN:   devi davvero condividere un numero tra processi (contatore globale).
-    WHAT IT DOES:multiprocessing.Value("i", 0) in memoria condivisa + get_lock().
-    WATCH OUT:  le variabili globali NON sono condivise (ogni processo ha una copia).
-                `+=` non è atomico: serve il lock. Se puoi, usa map_reduce.
+    USE WHEN:     you really need to share a number between processes (global counter).
+    WHAT IT DOES: multiprocessing.Value("i", 0) in shared memory + get_lock().
+    WATCH OUT:    global variables are NOT shared (each process has a copy).
+                  `+=` is not atomic: you need the lock. If you can, use map_reduce.
     """
-    contatore = mp.Value("i", 0)
-    procs = [mp.Process(target=_incrementa, args=(contatore, n)) for _ in range(n_processi)]
+    counter = mp.Value("i", 0)
+    procs = [mp.Process(target=_increment, args=(counter, n)) for _ in range(n_processes)]
     for p in procs:
         p.start()
     for p in procs:
         p.join()
-    return contatore.value
+    return counter.value
 
 
-def _registra(d, k) -> None:
+def _register(d, k) -> None:
     d[k] = os.getpid()
 
 
-def dizionario_condiviso_tra_processi(chiavi: list[str]) -> dict:
+def shared_dict_across_processes(keys: list[str]) -> dict:
     """
-    USE WHEN:   più processi devono scrivere in una struttura dati comune (dict, list).
-    WHAT IT DOES:mp.Manager().dict(): proxy verso un processo server che tiene il dict.
-    WATCH OUT:  ogni accesso passa per IPC (lento); le operazioni composte
-                (leggi-modifica-scrivi) richiedono comunque un Manager().Lock().
+    USE WHEN:     several processes must write into a common data structure (dict, list).
+    WHAT IT DOES: mp.Manager().dict(): a proxy to a server process that holds the dict.
+    WATCH OUT:    every access goes through IPC (slow); compound operations
+                  (read-modify-write) still need a Manager().Lock().
     """
     with mp.Manager() as manager:
         d = manager.dict()
-        procs = [mp.Process(target=_registra, args=(d, k)) for k in chiavi]
+        procs = [mp.Process(target=_register, args=(d, k)) for k in keys]
         for p in procs:
             p.start()
         for p in procs:
@@ -235,109 +235,109 @@ def dizionario_condiviso_tra_processi(chiavi: list[str]) -> dict:
         return dict(d)
 
 
-def _worker_coda(entrata, uscita) -> None:
-    while (x := entrata.get()) is not None:
-        uscita.put((x, cpu_pesante(x)))
+def _queue_worker(inbox, outbox) -> None:
+    while (x := inbox.get()) is not None:
+        outbox.put((x, cpu_heavy(x)))
 
 
-def producer_consumer_processi(items: list, n_worker: int = 3) -> dict:
+def producer_consumer_processes(items: list, n_workers: int = 3) -> dict:
     """
-    USE WHEN:   pipeline producer/consumer con lavoro CPU pesante per item.
-    WHAT IT DOES:mp.Queue di input + mp.Queue di output; N processi worker;
-                sentinel None per ognuno.
-    WATCH OUT:  leggi la coda di output PRIMA di fare join() dei processi:
-                un processo con dati non letti in coda può non terminare.
+    USE WHEN:     a producer/consumer pipeline with heavy CPU work per item.
+    WHAT IT DOES: input mp.Queue + output mp.Queue; N worker processes;
+                  one None sentinel each.
+    WATCH OUT:    read the output queue BEFORE joining the processes:
+                  a process with unread data in its queue may never exit.
     """
-    entrata, uscita = mp.Queue(), mp.Queue()
-    procs = [mp.Process(target=_worker_coda, args=(entrata, uscita)) for _ in range(n_worker)]
+    inbox, outbox = mp.Queue(), mp.Queue()
+    procs = [mp.Process(target=_queue_worker, args=(inbox, outbox)) for _ in range(n_workers)]
     for p in procs:
         p.start()
     for x in items:
-        entrata.put(x)
+        inbox.put(x)
     for _ in procs:
-        entrata.put(None)
-    risultati = dict(uscita.get() for _ in items)    # prima leggi...
+        inbox.put(None)
+    results = dict(outbox.get() for _ in items)    # read first...
     for p in procs:
-        p.join()                                      # ...poi join
-    return risultati
+        p.join()                                    # ...then join
+    return results
 
 
-def scegli_thread_o_processi(tipo_lavoro: str) -> str:
+def choose_threads_or_processes(kind_of_work: str) -> str:
     """
-    USE WHEN:   non sai se usare thread, processi o asyncio.
-    WHAT IT DOES:regola pratica: I/O con libreria sync -> thread; I/O con tante
-                connessioni e libreria async -> asyncio; CPU in Python puro -> processi;
-                CPU in NumPy/librerie C che rilasciano il GIL -> anche thread.
-    WATCH OUT:  misura sempre; l'overhead dei processi può annullare il guadagno.
+    USE WHEN:     you're not sure whether to use threads, processes or asyncio.
+    WHAT IT DOES: rule of thumb: I/O with a sync library -> threads; I/O with many
+                  connections and an async library -> asyncio; pure-Python CPU -> processes;
+                  CPU in NumPy / C libraries that release the GIL -> threads work too.
+    WATCH OUT:    always measure; process overhead can cancel out the gain.
     """
     return {"io_sync": "ThreadPoolExecutor", "io_async": "asyncio",
-            "cpu_python": "ProcessPoolExecutor", "cpu_numpy": "ThreadPoolExecutor"}[tipo_lavoro]
+            "cpu_python": "ProcessPoolExecutor", "cpu_numpy": "ThreadPoolExecutor"}[kind_of_work]
 
 
 # =============================================================================
-# 3. ALTRI CASI TIPICI
+# 3. OTHER COMMON CASES
 # =============================================================================
-def potenza(base: int, esponente: int) -> int:
-    return base ** esponente
+def power(base: int, exponent: int) -> int:
+    return base ** exponent
 
 
-def piu_argomenti(coppie: list[tuple[int, int]], workers: int = 4) -> list:
+def multiple_arguments(pairs: list[tuple[int, int]], workers: int = 4) -> list:
     """
-    USE WHEN:   la funzione da parallelizzare prende PIÙ argomenti.
-    WHAT IT DOES:Pool.starmap(fn, [(a1, b1), (a2, b2)]); con ProcessPoolExecutor:
-                pool.map(fn, lista_a, lista_b) (zip degli iterabili).
-    WATCH OUT:  per argomenti fissi usa functools.partial(fn, fisso) (è picklabile).
+    USE WHEN:     the function you parallelise takes SEVERAL arguments.
+    WHAT IT DOES: Pool.starmap(fn, [(a1, b1), (a2, b2)]); with ProcessPoolExecutor:
+                  pool.map(fn, list_a, list_b) (zips the iterables).
+    WATCH OUT:    for fixed arguments use functools.partial(fn, fixed) (it is picklable).
     """
     with mp.Pool(workers) as pool:
-        return pool.starmap(potenza, coppie)
+        return pool.starmap(power, pairs)
 
 
-def _con_retry(fn: Callable, tentativi: int, x: Any) -> Any:
-    for i in range(tentativi):
+def _with_retry(fn: Callable, attempts: int, x: Any) -> Any:
+    for i in range(attempts):
         try:
             return fn(x)
         except (TimeoutError, ConnectionError, OSError):
-            if i == tentativi - 1:
+            if i == attempts - 1:
                 raise
             time.sleep(0.01 * 2 ** i)
 
 
-def parallelo_cpu_con_retry(fn: Callable, items: Iterable, tentativi: int = 3,
+def parallel_cpu_with_retry(fn: Callable, items: Iterable, attempts: int = 3,
                             workers: int = 4) -> tuple[dict, dict]:
     """
-    USE WHEN:   lavoro in processi che può fallire in modo temporaneo e va riprovato.
-    WHAT IT DOES:functools.partial(_con_retry, fn, tentativi) a livello di modulo:
-                il retry gira DENTRO il processo figlio; poi ok/falliti come sopra.
-    WATCH OUT:  lambda e funzioni annidate NON sono picklabili: usa funzioni di modulo
-                + partial.
+    USE WHEN:     work in processes that can fail transiently and should be retried.
+    WHAT IT DOES: functools.partial(_with_retry, fn, attempts) at module level:
+                  the retry runs INSIDE the child process; then ok/failed as above.
+    WATCH OUT:    lambdas and nested functions are NOT picklable: use module-level
+                  functions + partial.
     """
     import functools
-    return parallelo_cpu_ok_e_falliti(functools.partial(_con_retry, fn, tentativi), items, workers)
+    return parallel_cpu_collect_errors(functools.partial(_with_retry, fn, attempts), items, workers)
 
 
-def parallelo_cpu_stop_al_primo_errore(fn: Callable, items: list, workers: int = 4) -> list:
+def parallel_cpu_fail_fast(fn: Callable, items: list, workers: int = 4) -> list:
     """
-    USE WHEN:   "tutto o niente": al primo errore non ha senso continuare.
-    WHAT IT DOES:wait(FIRST_EXCEPTION) e poi shutdown(cancel_futures=True) annulla i
-                task non ancora partiti; rilancia l'errore.
-    WATCH OUT:  i task già in esecuzione finiscono comunque.
+    USE WHEN:     "all or nothing": after the first error there is no point continuing.
+    WHAT IT DOES: wait(FIRST_EXCEPTION), then shutdown(cancel_futures=True) cancels
+                  tasks not yet started; re-raises the error.
+    WATCH OUT:    tasks already running still finish.
     """
     from concurrent.futures import FIRST_EXCEPTION, wait
     pool = ProcessPoolExecutor(workers)
     futures = [pool.submit(fn, x) for x in items]
-    finiti, _ = wait(futures, return_when=FIRST_EXCEPTION)
-    errori = [f.exception() for f in finiti if f.exception()]
+    done, _ = wait(futures, return_when=FIRST_EXCEPTION)
+    errors = [f.exception() for f in done if f.exception()]
     pool.shutdown(wait=True, cancel_futures=True)
-    if errori:
-        raise errori[0]
+    if errors:
+        raise errors[0]
     return [f.result() for f in futures]
 
 
-def parallelo_cpu_con_progresso(fn: Callable, items: list, workers: int = 4) -> dict:
+def parallel_cpu_with_progress(fn: Callable, items: list, workers: int = 4) -> dict:
     """
-    USE WHEN:   calcoli lunghi in processi e vuoi mostrare l'avanzamento.
-    WHAT IT DOES:as_completed nel processo principale: stampa "k/N" a ogni risultato.
-    WATCH OUT:  non stampare dai processi figli (output mescolato): fallo nel main.
+    USE WHEN:     long computations in processes and you want to show progress.
+    WHAT IT DOES: as_completed in the main process: prints "k/N" for each result.
+    WATCH OUT:    don't print from child processes (interleaved output): do it in main.
     """
     out = {}
     with ProcessPoolExecutor(workers) as pool:
@@ -345,42 +345,42 @@ def parallelo_cpu_con_progresso(fn: Callable, items: list, workers: int = 4) -> 
         for k, fut in enumerate(as_completed(futures), 1):
             out[futures[fut]] = fut.result()
             if k in (1, len(items)):
-                print(f"   avanzamento {k}/{len(items)}")
+                print(f"   progress {k}/{len(items)}")
     return out
 
 
-def _somma_blocco(nome: str, inizio: int, fine: int) -> int:
+def _sum_block(name: str, start: int, end: int) -> int:
     from multiprocessing import shared_memory
-    shm = shared_memory.SharedMemory(name=nome)
-    dati = shm.buf.cast("q")                # vista come interi a 64 bit, niente copia
-    fetta = dati[inizio:fine]
+    shm = shared_memory.SharedMemory(name=name)
+    data = shm.buf.cast("q")                # view as 64-bit ints, no copy
+    chunk = data[start:end]
     try:
-        return sum(fetta)
+        return sum(chunk)
     finally:
-        fetta.release()                     # rilascia le viste prima di close()
-        dati.release()
+        chunk.release()                     # release the views before close()
+        data.release()
         shm.close()
 
 
-def memoria_condivisa_grande_array(n: int = 1_000_000, workers: int = 4) -> int:
+def shared_memory_large_array(n: int = 1_000_000, workers: int = 4) -> int:
     """
-    USE WHEN:   un array GRANDE deve essere letto da più processi e copiarlo
-                (pickle) a ciascuno costerebbe troppo.
-    WHAT IT DOES:multiprocessing.shared_memory: il main crea il blocco e ci scrive;
-                i figli lo aprono per nome e leggono la loro fetta senza copie.
-    WATCH OUT:  chiudi (close) in ogni processo e libera (unlink) nel main.
-                Con NumPy: np.ndarray(shape, dtype, buffer=shm.buf).
+    USE WHEN:     a LARGE array must be read by several processes and copying it
+                  (pickle) to each one would be too expensive.
+    WHAT IT DOES: multiprocessing.shared_memory: main creates the block and writes to it;
+                  children open it by name and read their slice without copies.
+    WATCH OUT:    close() in every process and unlink() in main.
+                  With NumPy: np.ndarray(shape, dtype, buffer=shm.buf).
     """
     import array
     from multiprocessing import shared_memory
-    dati = array.array("q", range(n))
-    shm = shared_memory.SharedMemory(create=True, size=dati.itemsize * n)
+    data = array.array("q", range(n))
+    shm = shared_memory.SharedMemory(create=True, size=data.itemsize * n)
     try:
-        shm.buf[:len(dati.tobytes())] = dati.tobytes()
-        passo = n // workers
-        blocchi = [(shm.name, i * passo, n if i == workers - 1 else (i + 1) * passo) for i in range(workers)]
+        shm.buf[:len(data.tobytes())] = data.tobytes()
+        step = n // workers
+        blocks = [(shm.name, i * step, n if i == workers - 1 else (i + 1) * step) for i in range(workers)]
         with mp.Pool(workers) as pool:
-            return sum(pool.starmap(_somma_blocco, blocchi))
+            return sum(pool.starmap(_sum_block, blocks))
     finally:
         shm.close()
         shm.unlink()
@@ -390,33 +390,33 @@ def memoria_condivisa_grande_array(n: int = 1_000_000, workers: int = 4) -> int:
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
-    def t(nome, fn):
-        inizio = time.perf_counter()
+    def t(name, fn):
+        start = time.perf_counter()
         r = fn()
-        print(f"{nome:<36} {time.perf_counter() - inizio:5.2f}s  {str(r)[:90]}")
+        print(f"{name:<36} {time.perf_counter() - start:5.2f}s  {str(r)[:90]}")
 
-    lavoro = [2_000_000] * 4
-    t("seriale (confronto)", lambda: len([cpu_pesante(n) for n in lavoro]))
-    t("thread (GIL: nessun guadagno)", lambda: len(list(ThreadPoolExecutor(4).map(cpu_pesante, lavoro))))
-    t("parallelo_cpu", lambda: len(parallelo_cpu(cpu_pesante, lavoro, 4)))
-    t("parallelo_cpu_tanti_piccoli", lambda: len(parallelo_cpu_tanti_piccoli(cpu_pesante, [100] * 50_000)))
-    t("parallelo_cpu_ok_e_falliti", lambda: (lambda ok, ko: f"ok={sorted(ok)} falliti={sorted(ko)}")(
-        *parallelo_cpu_ok_e_falliti(cpu_pesante, [10, -1, 20, -2])))
-    t("parallelo_cpu_risultati_in_streaming", lambda: sorted(parallelo_cpu_risultati_in_streaming(cpu_pesante, [10, 20, 30])))
+    work = [2_000_000] * 4
+    t("serial (baseline)", lambda: len([cpu_heavy(n) for n in work]))
+    t("threads (GIL: no gain)", lambda: len(list(ThreadPoolExecutor(4).map(cpu_heavy, work))))
+    t("parallel_cpu", lambda: len(parallel_cpu(cpu_heavy, work, 4)))
+    t("parallel_cpu_many_small", lambda: len(parallel_cpu_many_small(cpu_heavy, [100] * 50_000)))
+    t("parallel_cpu_collect_errors", lambda: (lambda ok, ko: f"ok={sorted(ok)} failed={sorted(ko)}")(
+        *parallel_cpu_collect_errors(cpu_heavy, [10, -1, 20, -2])))
+    t("parallel_cpu_streaming_results", lambda: sorted(parallel_cpu_streaming_results(cpu_heavy, [10, 20, 30])))
     t("map_reduce", lambda: map_reduce(["a b a", "b c", "a"] * 1000).most_common(2))
-    t("con_timeout (1s, limite 0.2)", lambda: con_timeout(dormi_e_restituisci, 1, 0.2))
-    t("con_timeout (0.05s, limite 1)", lambda: con_timeout(dormi_e_restituisci, 0.05, 1))
-    t("risorsa_costosa_per_processo", lambda: risorsa_costosa_per_processo([1, 2, 3]))
-    t("contatore_condiviso_tra_processi", contatore_condiviso_tra_processi)
-    t("dizionario_condiviso_tra_processi", lambda: len(dizionario_condiviso_tra_processi(["a", "b", "c"])))
-    t("producer_consumer_processi", lambda: len(producer_consumer_processi([100_000 + i for i in range(6)])))
-    print("scegli_thread_o_processi('cpu_python') ->", scegli_thread_o_processi("cpu_python"))
-    t("piu_argomenti", lambda: piu_argomenti([(2, 10), (3, 3)]))
-    t("parallelo_cpu_con_retry", lambda: (lambda ok, ko: f"ok={sorted(ok)} falliti={sorted(ko)}")(
-        *parallelo_cpu_con_retry(cpu_pesante, [10, -1, 20])))
+    t("with_timeout (1s, limit 0.2)", lambda: with_timeout(sleep_and_return, 1, 0.2))
+    t("with_timeout (0.05s, limit 1)", lambda: with_timeout(sleep_and_return, 0.05, 1))
+    t("expensive_resource_per_process", lambda: expensive_resource_per_process([1, 2, 3]))
+    t("shared_counter_across_processes", shared_counter_across_processes)
+    t("shared_dict_across_processes", lambda: len(shared_dict_across_processes(["a", "b", "c"])))
+    t("producer_consumer_processes", lambda: len(producer_consumer_processes([100_000 + i for i in range(6)])))
+    print("choose_threads_or_processes('cpu_python') ->", choose_threads_or_processes("cpu_python"))
+    t("multiple_arguments", lambda: multiple_arguments([(2, 10), (3, 3)]))
+    t("parallel_cpu_with_retry", lambda: (lambda ok, ko: f"ok={sorted(ok)} failed={sorted(ko)}")(
+        *parallel_cpu_with_retry(cpu_heavy, [10, -1, 20])))
     try:
-        parallelo_cpu_stop_al_primo_errore(cpu_pesante, [10, -1, 2_000_000, 2_000_000])
+        parallel_cpu_fail_fast(cpu_heavy, [10, -1, 2_000_000, 2_000_000])
     except ValueError as e:
-        print(f"{'parallelo_cpu_stop_al_primo_errore':<36} fermato: {e}")
-    t("parallelo_cpu_con_progresso", lambda: len(parallelo_cpu_con_progresso(cpu_pesante, [100_000 + i for i in range(8)])))
-    t("memoria_condivisa_grande_array", lambda: memoria_condivisa_grande_array())
+        print(f"{'parallel_cpu_fail_fast':<36} stopped: {e}")
+    t("parallel_cpu_with_progress", lambda: len(parallel_cpu_with_progress(cpu_heavy, [100_000 + i for i in range(8)])))
+    t("shared_memory_large_array", lambda: shared_memory_large_array())

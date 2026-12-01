@@ -1,37 +1,37 @@
 """
-RICETTE CONTEXT MANAGER - acquisire e rilasciare risorse in modo garantito
-===========================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 05_context_managers/00_recipes_context_managers.py`
+CONTEXT MANAGER RECIPES - acquire and release resources reliably
+================================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 05_context_managers/00_recipes_context_managers.py`
 
-Regola: tutto ciò che va "aperto e poi chiuso" (file, lock, connessioni,
-transazioni, timer) -> `with`. Il cleanup avviene anche in caso di eccezione.
+Rule: anything that must be "opened and then closed" (files, locks, connections,
+transactions, timers) -> `with`. Cleanup happens even when an exception is raised.
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. SCRIVERE UN CONTEXT MANAGER
+1. WRITING A CONTEXT MANAGER
 
-  - Cronometro                             ti chiedono un context manager "a classe" (con __enter__/__exit__), qui per misurare quanto dura un blocco di codice.
-  - risorsa()                              vuoi scrivere un context manager in poche righe (il modo più rapido).
+  - Timer                                  you need a class-based context manager (with __enter__/__exit__), here to measure how long a block of code takes.
+  - resource()                             you want to write a context manager in a few lines (the quickest way).
 
-2. CASI D'USO TIPICI
+2. COMMON USE CASES
 
-  - transazione()                          più scritture sul DB devono riuscire tutte o nessuna.
-  - lock_con_timeout()                     acquisire un lock senza rischiare di aspettare per sempre (deadlock).
-  - cartella_temporanea()                  file temporanei che devono sparire alla fine (test, elaborazioni intermedie).
-  - nella_cartella()                       un pezzo di codice deve girare in un'altra directory di lavoro.
-  - variabile_ambiente()                   test o blocco che richiede temporaneamente una variabile d'ambiente (o in generale: modifica temporanea di uno stato globale).
-  - ignora_errore_atteso()                 un errore è previsto e va semplicemente ignorato (file già cancellato, chiave mancante).
-  - tante_risorse_insieme()                devi aprire un numero di risorse deciso a runtime (N file, N connessioni) e chiuderle tutte.
-  - async sessione_async()                 risorsa asincrona (client HTTP async, connessione DB async) da aprire/chiudere con `async with`.
+  - transaction()                          several DB writes must all succeed or none of them.
+  - lock_with_timeout()                    acquiring a lock without risking waiting forever (deadlock).
+  - temporary_folder()                     temporary files that must disappear at the end (tests, intermediate processing).
+  - working_directory()                    a piece of code must run in a different working directory.
+  - env_var()                              a test or block temporarily needs an environment variable (or, in general, a temporary change to global state).
+  - ignore_expected_error()                an error is expected and should simply be ignored (file already deleted, missing key).
+  - many_resources()                       you must open a number of resources decided at runtime (N files, N connections) and close them all.
+  - async async_session()                  an async resource (async HTTP client, async DB connection) to open/close with `async with`.
 
-3. ALTRI CASI TIPICI
+3. OTHER COMMON CASES
 
-  - PoolRisorse                            N risorse costose (connessioni) condivise tra thread: prendi, usa, restituisci SEMPRE.
-  - cattura_output()                       catturare ciò che una funzione stampa (test, librerie rumorose).
-  - lock_opzionale()                       a volte serve un context manager e a volte no (lock opzionale, transazione opzionale) e non vuoi duplicare il codice.
-  - ClientHttpFinto                        scrivi una classe che possiede una risorsa (client, file, socket) e vuoi che si usi con `with` e `async with`.
+  - ResourcePool                           N expensive resources (connections) shared between threads: take, use, ALWAYS give back.
+  - capture_output()                       capturing what a function prints (tests, noisy libraries).
+  - optional_lock()                        sometimes you need a context manager and sometimes you don't (optional lock, optional transaction) and you don't want to duplicate code.
+  - FakeHttpClient                         you write a class that owns a resource (client, file, socket) and want it usable with both `with` and `async with`.
 <!-- /INDEX -->
 """
 import asyncio
@@ -46,54 +46,54 @@ from pathlib import Path
 
 
 # =============================================================================
-# 1. SCRIVERE UN CONTEXT MANAGER
+# 1. WRITING A CONTEXT MANAGER
 # =============================================================================
-class Cronometro:
+class Timer:
     """
-    USE WHEN:   ti chiedono un context manager "a classe" (con __enter__/__exit__),
-                qui per misurare quanto dura un blocco di codice.
-    WHAT IT DOES:__enter__ salva l'inizio e restituisce self (va in `as t`);
-                __exit__ calcola la durata, anche se il blocco solleva.
-    WATCH OUT:  __exit__ che restituisce True NASCONDE l'eccezione: di solito return False.
+    USE WHEN:     you need a class-based context manager (with __enter__/__exit__),
+                  here to measure how long a block of code takes.
+    WHAT IT DOES: __enter__ stores the start and returns self (goes into `as t`);
+                  __exit__ computes the duration, even if the block raises.
+    WATCH OUT:    an __exit__ that returns True SUPPRESSES the exception: usually return False.
     """
 
-    def __init__(self, nome: str = "blocco") -> None:
-        self.nome = nome
+    def __init__(self, name: str = "block") -> None:
+        self.name = name
 
-    def __enter__(self) -> "Cronometro":
-        self.inizio = time.perf_counter()
+    def __enter__(self) -> "Timer":
+        self.start = time.perf_counter()
         return self
 
-    def __exit__(self, tipo, exc, tb) -> bool:
-        self.durata = time.perf_counter() - self.inizio
-        print(f"   [{self.nome}] {self.durata:.3f}s" + (f" (errore: {tipo.__name__})" if tipo else ""))
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        self.duration = time.perf_counter() - self.start
+        print(f"   [{self.name}] {self.duration:.3f}s" + (f" (error: {exc_type.__name__})" if exc_type else ""))
         return False
 
 
 @contextmanager
-def risorsa(nome: str) -> Iterator[str]:
+def resource(name: str) -> Iterator[str]:
     """
-    USE WHEN:   vuoi scrivere un context manager in poche righe (il modo più rapido).
-    WHAT IT DOES:@contextmanager: codice prima di yield = apertura, yield = valore di `as`,
-                finally dopo yield = chiusura garantita.
-    WATCH OUT:  senza try/finally, un'eccezione nel blocco salta la chiusura.
+    USE WHEN:     you want to write a context manager in a few lines (the quickest way).
+    WHAT IT DOES: @contextmanager: code before yield = setup, yield = the `as` value,
+                  finally after yield = guaranteed cleanup.
+    WATCH OUT:    without try/finally, an exception in the block skips the cleanup.
     """
-    print(f"   apro {nome}")
+    print(f"   open {name}")
     try:
-        yield nome
+        yield name
     finally:
-        print(f"   chiudo {nome}")
+        print(f"   close {name}")
 
 
 # =============================================================================
-# 2. CASI D'USO TIPICI
+# 2. COMMON USE CASES
 # =============================================================================
 @contextmanager
-def transazione(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """
-    USE WHEN:   più scritture sul DB devono riuscire tutte o nessuna.
-    WHAT IT DOES:commit se il blocco finisce bene, rollback (e rilancio) se solleva.
-    WATCH OUT:  con sqlite3 anche `with conn:` fa commit/rollback, ma NON chiude la connessione.
+    USE WHEN:     several DB writes must all succeed or none of them.
+    WHAT IT DOES: commit if the block finishes cleanly, rollback (and re-raise) if it raises.
+    WATCH OUT:    with sqlite3, `with conn:` also commits/rolls back, but does NOT close the connection.
     """
     try:
         yield conn
@@ -104,14 +104,14 @@ def transazione(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 
 @contextmanager
-def lock_con_timeout(lock: threading.Lock, secondi: float) -> Iterator[None]:
+def lock_with_timeout(lock: threading.Lock, seconds: float) -> Iterator[None]:
     """
-    USE WHEN:   acquisire un lock senza rischiare di aspettare per sempre (deadlock).
-    WHAT IT DOES:lock.acquire(timeout=...); se scade solleva TimeoutError; rilascia sempre.
-    WATCH OUT:  rilascia SOLO se l'hai acquisito (il release è dopo il controllo).
+    USE WHEN:     acquiring a lock without risking waiting forever (deadlock).
+    WHAT IT DOES: lock.acquire(timeout=...); raises TimeoutError if it expires; always releases.
+    WATCH OUT:    only release if you acquired it (the release comes after the check).
     """
-    if not lock.acquire(timeout=secondi):
-        raise TimeoutError(f"lock non ottenuto in {secondi}s")
+    if not lock.acquire(timeout=seconds):
+        raise TimeoutError(f"lock not acquired within {seconds}s")
     try:
         yield
     finally:
@@ -119,128 +119,128 @@ def lock_con_timeout(lock: threading.Lock, secondi: float) -> Iterator[None]:
 
 
 @contextmanager
-def cartella_temporanea() -> Iterator[Path]:
+def temporary_folder() -> Iterator[Path]:
     """
-    USE WHEN:   file temporanei che devono sparire alla fine (test, elaborazioni intermedie).
-    WHAT IT DOES:tempfile.TemporaryDirectory: crea la cartella e la cancella all'uscita.
-    WATCH OUT:  tutto il contenuto viene eliminato; non restituire path da usare dopo.
+    USE WHEN:     temporary files that must disappear at the end (tests, intermediate processing).
+    WHAT IT DOES: tempfile.TemporaryDirectory: creates the folder and deletes it on exit.
+    WATCH OUT:    all contents are deleted; don't return paths to be used afterwards.
     """
     with tempfile.TemporaryDirectory() as d:
         yield Path(d)
 
 
 @contextmanager
-def nella_cartella(path: Path) -> Iterator[None]:
+def working_directory(path: Path) -> Iterator[None]:
     """
-    USE WHEN:   un pezzo di codice deve girare in un'altra directory di lavoro.
-    WHAT IT DOES:os.chdir e ritorno alla cartella originale all'uscita.
-    WATCH OUT:  cambia la cwd di TUTTO il processo (non thread-safe).
-                Python 3.11+: contextlib.chdir.
+    USE WHEN:     a piece of code must run in a different working directory.
+    WHAT IT DOES: os.chdir, then back to the original folder on exit.
+    WATCH OUT:    it changes the cwd of the WHOLE process (not thread-safe).
+                  Python 3.11+: contextlib.chdir.
     """
-    prima = os.getcwd()
+    before = os.getcwd()
     os.chdir(path)
     try:
         yield
     finally:
-        os.chdir(prima)
+        os.chdir(before)
 
 
 @contextmanager
-def variabile_ambiente(nome: str, valore: str) -> Iterator[None]:
+def env_var(name: str, value: str) -> Iterator[None]:
     """
-    USE WHEN:   test o blocco che richiede temporaneamente una variabile d'ambiente
-                (o in generale: modifica temporanea di uno stato globale).
-    WHAT IT DOES:salva il valore precedente, imposta il nuovo, ripristina all'uscita.
-    WATCH OUT:  nei test pytest c'è monkeypatch.setenv.
+    USE WHEN:     a test or block temporarily needs an environment variable
+                  (or, in general, a temporary change to global state).
+    WHAT IT DOES: saves the previous value, sets the new one, restores it on exit.
+    WATCH OUT:    in pytest there is monkeypatch.setenv.
     """
-    vecchio = os.environ.get(nome)
-    os.environ[nome] = valore
+    old = os.environ.get(name)
+    os.environ[name] = value
     try:
         yield
     finally:
-        if vecchio is None:
-            del os.environ[nome]
+        if old is None:
+            del os.environ[name]
         else:
-            os.environ[nome] = vecchio
+            os.environ[name] = old
 
 
-def ignora_errore_atteso() -> str:
+def ignore_expected_error() -> str:
     """
-    USE WHEN:   un errore è previsto e va semplicemente ignorato (file già cancellato,
-                chiave mancante).
-    WHAT IT DOES:with contextlib.suppress(FileNotFoundError): ... al posto di try/except/pass.
-    WATCH OUT:  tutto il resto del blocco dopo l'errore viene saltato.
+    USE WHEN:     an error is expected and should simply be ignored (file already deleted,
+                  missing key).
+    WHAT IT DOES: with contextlib.suppress(FileNotFoundError): ... instead of try/except/pass.
+    WATCH OUT:    the rest of the block after the error is skipped.
     """
     with suppress(FileNotFoundError):
-        os.remove("/file/che/non/esiste")
-    return "continuo"
+        os.remove("/file/that/does/not/exist")
+    return "continuing"
 
 
-def tante_risorse_insieme(nomi: list[str]) -> list[str]:
+def many_resources(names: list[str]) -> list[str]:
     """
-    USE WHEN:   devi aprire un numero di risorse deciso a runtime (N file, N connessioni)
-                e chiuderle tutte.
-    WHAT IT DOES:contextlib.ExitStack: enter_context per ognuna; all'uscita le chiude
-                in ordine inverso, anche se una apertura fallisce a metà.
-    WATCH OUT:  per un numero fisso basta `with a() as x, b() as y:`.
+    USE WHEN:     you must open a number of resources decided at runtime (N files, N connections)
+                  and close them all.
+    WHAT IT DOES: contextlib.ExitStack: enter_context for each; on exit it closes them
+                  in reverse order, even if one of the openings fails half way.
+    WATCH OUT:    for a fixed number `with a() as x, b() as y:` is enough.
     """
     with ExitStack() as stack:
-        return [stack.enter_context(risorsa(n)) for n in nomi]
+        return [stack.enter_context(resource(n)) for n in names]
 
 
 @asynccontextmanager
-async def sessione_async(nome: str):
+async def async_session(name: str):
     """
-    USE WHEN:   risorsa asincrona (client HTTP async, connessione DB async) da
-                aprire/chiudere con `async with`.
-    WHAT IT DOES:@asynccontextmanager: come @contextmanager ma con await nella chiusura.
-    WATCH OUT:  a classe: __aenter__ / __aexit__ (async def).
+    USE WHEN:     an async resource (async HTTP client, async DB connection) to
+                  open/close with `async with`.
+    WHAT IT DOES: @asynccontextmanager: like @contextmanager but with await in the cleanup.
+    WATCH OUT:    class-based: __aenter__ / __aexit__ (async def).
     """
     await asyncio.sleep(0)
     try:
-        yield f"sessione {nome}"
+        yield f"session {name}"
     finally:
         await asyncio.sleep(0)
-        print(f"   sessione {nome} chiusa")
+        print(f"   session {name} closed")
 
 
 # =============================================================================
-# 3. ALTRI CASI TIPICI
+# 3. OTHER COMMON CASES
 # =============================================================================
-class PoolRisorse:
+class ResourcePool:
     """
-    USE WHEN:   N risorse costose (connessioni) condivise tra thread: prendi,
-                usa, restituisci SEMPRE.
-    WHAT IT DOES:queue.Queue precaricata; acquisisci() è un context manager che fa
-                get(timeout) e, nel finally, put().
-    WATCH OUT:  in produzione usa il pool del driver (psycopg_pool, SQLAlchemy);
-                fai rollback prima di restituire una connessione "sporca".
+    USE WHEN:     N expensive resources (connections) shared between threads: take,
+                  use, ALWAYS give back.
+    WHAT IT DOES: a pre-filled queue.Queue; acquire() is a context manager that does
+                  get(timeout) and, in finally, put().
+    WATCH OUT:    in production use the driver's pool (psycopg_pool, SQLAlchemy);
+                  roll back before returning a "dirty" connection.
     """
 
-    def __init__(self, fabbrica, n: int) -> None:
+    def __init__(self, factory, n: int) -> None:
         import queue
-        self.coda: "queue.Queue" = queue.Queue()
+        self.q: "queue.Queue" = queue.Queue()
         for _ in range(n):
-            self.coda.put(fabbrica())
+            self.q.put(factory())
 
     @contextmanager
-    def acquisisci(self, timeout: float = 1.0):
+    def acquire(self, timeout: float = 1.0):
         import queue
         try:
-            r = self.coda.get(timeout=timeout)
+            r = self.q.get(timeout=timeout)
         except queue.Empty:
-            raise TimeoutError("pool esaurito") from None
+            raise TimeoutError("pool exhausted") from None
         try:
             yield r
         finally:
-            self.coda.put(r)
+            self.q.put(r)
 
 
-def cattura_output(fn) -> str:
+def capture_output(fn) -> str:
     """
-    USE WHEN:   catturare ciò che una funzione stampa (test, librerie rumorose).
-    WHAT IT DOES:contextlib.redirect_stdout verso un io.StringIO.
-    WATCH OUT:  cambia sys.stdout globalmente: non thread-safe.
+    USE WHEN:     capturing what a function prints (tests, noisy libraries).
+    WHAT IT DOES: contextlib.redirect_stdout into an io.StringIO.
+    WATCH OUT:    it changes sys.stdout globally: not thread-safe.
     """
     import io
     from contextlib import redirect_stdout
@@ -250,31 +250,31 @@ def cattura_output(fn) -> str:
     return buf.getvalue()
 
 
-def lock_opzionale(lock: threading.Lock | None):
+def optional_lock(lock: threading.Lock | None):
     """
-    USE WHEN:   a volte serve un context manager e a volte no (lock opzionale,
-                transazione opzionale) e non vuoi duplicare il codice.
-    WHAT IT DOES:contextlib.nullcontext(): un `with` che non fa niente.
-    WATCH OUT:  nullcontext(valore) restituisce `valore` in `as`.
+    USE WHEN:     sometimes you need a context manager and sometimes you don't (optional lock,
+                  optional transaction) and you don't want to duplicate code.
+    WHAT IT DOES: contextlib.nullcontext(): a `with` that does nothing.
+    WATCH OUT:    nullcontext(value) gives `value` to `as`.
     """
     from contextlib import nullcontext
     return lock if lock is not None else nullcontext()
 
 
-class ClientHttpFinto:
+class FakeHttpClient:
     """
-    USE WHEN:   scrivi una classe che possiede una risorsa (client, file, socket) e
-                vuoi che si usi con `with` e `async with`.
-    WHAT IT DOES:__enter__/__exit__ e __aenter__/__aexit__ che aprono e chiudono;
-                close() idempotente.
-    WATCH OUT:  __exit__ deve restituire False (o None) per non nascondere errori.
+    USE WHEN:     you write a class that owns a resource (client, file, socket) and
+                  want it usable with both `with` and `async with`.
+    WHAT IT DOES: __enter__/__exit__ and __aenter__/__aexit__ that open and close;
+                  an idempotent close().
+    WATCH OUT:    __exit__ must return False (or None) so errors aren't swallowed.
     """
 
     def __init__(self) -> None:
-        self.aperto = False
+        self.is_open = False
 
     def __enter__(self):
-        self.aperto = True
+        self.is_open = True
         return self
 
     def __exit__(self, *exc) -> bool:
@@ -288,66 +288,66 @@ class ClientHttpFinto:
         return self.__exit__(*exc)
 
     def close(self) -> None:
-        self.aperto = False
+        self.is_open = False
 
 
 # =============================================================================
 # DEMO
 # =============================================================================
 if __name__ == "__main__":
-    with Cronometro("somma"):
+    with Timer("sum"):
         sum(range(100_000))
     try:
-        with Cronometro("con errore"):
+        with Timer("with error"):
             raise ValueError
     except ValueError:
         pass
-    with risorsa("file") as r:
-        print("   uso", r)
+    with resource("file") as r:
+        print("   using", r)
 
     conn = sqlite3.connect(":memory:")
     conn.execute("CREATE TABLE t (x INT)")
-    with transazione(conn):
+    with transaction(conn):
         conn.execute("INSERT INTO t VALUES (1)")
     with suppress(ZeroDivisionError):
-        with transazione(conn):
+        with transaction(conn):
             conn.execute("INSERT INTO t VALUES (2)")
             1 / 0
-    print("transazione: righe =", conn.execute("SELECT COUNT(*) FROM t").fetchone()[0], "(la seconda annullata)")
+    print("transaction: rows =", conn.execute("SELECT COUNT(*) FROM t").fetchone()[0], "(the second was rolled back)")
 
     lk = threading.Lock()
     lk.acquire()
     try:
-        with lock_con_timeout(lk, 0.05):
+        with lock_with_timeout(lk, 0.05):
             pass
     except TimeoutError as e:
-        print("lock_con_timeout:", e)
+        print("lock_with_timeout:", e)
     lk.release()
-    with cartella_temporanea() as d:
-        (d / "x.txt").write_text("ciao")
-        with nella_cartella(d):
-            print("nella_cartella:", os.listdir("."))
-    print("cartella_temporanea esiste ancora?", d.exists())
-    with variabile_ambiente("MODALITA", "test"):
-        print("variabile_ambiente:", os.environ["MODALITA"])
-    print("dopo:", os.environ.get("MODALITA"))
-    print("ignora_errore_atteso:", ignora_errore_atteso())
-    print("tante_risorse_insieme:", tante_risorse_insieme(["a", "b"]))
+    with temporary_folder() as d:
+        (d / "x.txt").write_text("hello")
+        with working_directory(d):
+            print("working_directory:", os.listdir("."))
+    print("temporary_folder still exists?", d.exists())
+    with env_var("APP_MODE", "test"):
+        print("env_var:", os.environ["APP_MODE"])
+    print("after:", os.environ.get("APP_MODE"))
+    print("ignore_expected_error:", ignore_expected_error())
+    print("many_resources:", many_resources(["a", "b"]))
 
     async def main():
-        async with sessione_async("http") as s:
+        async with async_session("http") as s:
             print("  ", s)
     asyncio.run(main())
-    pool = PoolRisorse(lambda: object(), 1)
-    with pool.acquisisci() as r1:
+    pool = ResourcePool(lambda: object(), 1)
+    with pool.acquire() as r1:
         try:
-            with pool.acquisisci(timeout=0.05):
+            with pool.acquire(timeout=0.05):
                 pass
         except TimeoutError as e:
-            print("PoolRisorse:", e)
-    print("cattura_output:", repr(cattura_output(lambda: print("rumore"))))
-    with lock_opzionale(None):
-        print("lock_opzionale: nessun lock, stesso codice")
-    with ClientHttpFinto() as c:
-        print("ClientHttpFinto aperto:", c.aperto)
-    print("ClientHttpFinto dopo:", c.aperto)
+            print("ResourcePool:", e)
+    print("capture_output:", repr(capture_output(lambda: print("noise"))))
+    with optional_lock(None):
+        print("optional_lock: no lock, same code")
+    with FakeHttpClient() as c:
+        print("FakeHttpClient open:", c.is_open)
+    print("FakeHttpClient after:", c.is_open)

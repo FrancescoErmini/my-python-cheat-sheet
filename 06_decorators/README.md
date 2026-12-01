@@ -8,42 +8,42 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. OSSERVARE**
+**1. OBSERVE**
 
 | Use when… | Function |
 |---|---|
-| vuoi sapere quanto impiega una funzione (il decoratore più chiesto). | [`cronometra()`](00_recipes_decorators.py#L56) |
-| tracciare chiamate: argomenti, risultato, eccezioni. | [`logga()`](00_recipes_decorators.py#L72) |
-| il decoratore deve avere STATO accessibile da fuori (contatore, metriche). | [`conta_chiamate`](00_recipes_decorators.py#L91) |
+| you want to know how long a function takes (the most common decorator). | [`timed()`](00_recipes_decorators.py#L56) |
+| tracing calls: arguments, result, exceptions. | [`logged()`](00_recipes_decorators.py#L72) |
+| the decorator needs STATE accessible from outside (counter, metrics). | [`count_calls`](00_recipes_decorators.py#L91) |
 
-**2. RENDERE ROBUSTO**
-
-| Use when… | Function |
-|---|---|
-| @riprova(tentativi=3, eccezioni=(TimeoutError,)) su chiamate instabili. | [`riprova()`](00_recipes_decorators.py#L113) |
-| una funzione non deve essere chiamata più di N volte al secondo (API esterna con rate limit). | [`limita_frequenza()`](00_recipes_decorators.py#L134) |
-| ti chiedono di scrivere la cache "a mano" come decoratore. | [`memoizza()`](00_recipes_decorators.py#L158) |
-| vuoi controllare a RUNTIME che gli argomenti rispettino le annotazioni. | [`valida_tipi()`](00_recipes_decorators.py#L174) |
-| una funzione sta per essere rimossa e vuoi avvisare chi la usa. | [`deprecata()`](00_recipes_decorators.py#L193) |
-
-**3. CASI AVANZATI**
+**2. MAKE IT ROBUST**
 
 | Use when… | Function |
 |---|---|
-| lo stesso decoratore deve funzionare su funzioni normali E async def. | [`cronometra_sync_e_async()`](00_recipes_decorators.py#L211) |
-| vuoi poter scrivere sia @deco che @deco(prefisso="..."). | [`con_o_senza_parentesi()`](00_recipes_decorators.py#L231) |
-| plugin, comandi, handler di eventi o route: vuoi registrare funzioni per nome e chiamarle da configurazione/input. | [`registra()`](00_recipes_decorators.py#L249) |
-| una classe deve avere UNA sola istanza (config, pool, client condiviso). | [`singleton()`](00_recipes_decorators.py#L262) |
+| @retry(attempts=3, exceptions=(TimeoutError,)) on flaky calls. | [`retry()`](00_recipes_decorators.py#L113) |
+| a function must not be called more than N times per second (external API with a rate limit). | [`rate_limited()`](00_recipes_decorators.py#L134) |
+| you need to write a cache "by hand" as a decorator. | [`memoize()`](00_recipes_decorators.py#L158) |
+| you want to check at RUNTIME that arguments match the annotations. | [`check_types()`](00_recipes_decorators.py#L174) |
+| a function is about to be removed and you want to warn its callers. | [`deprecated()`](00_recipes_decorators.py#L193) |
 
-**4. ALTRI CASI TIPICI**
+**3. ADVANCED CASES**
 
 | Use when… | Function |
 |---|---|
-| una funzione SINCRONA non deve bloccare il chiamante oltre N secondi. | [`con_timeout()`](00_recipes_decorators.py#L284) |
-| controllo di permessi/autenticazione prima di eseguire una funzione (come i decoratori delle route nei web framework). | [`richiede_ruolo()`](00_recipes_decorators.py#L309) |
-| molte funzioni hanno bisogno della stessa risorsa (connessione DB, client) aperta e chiusa correttamente attorno alla chiamata. | [`inietta_connessione()`](00_recipes_decorators.py#L328) |
-| applicare lo stesso decoratore a TUTTI i metodi di una classe. | [`misura_metodi()`](00_recipes_decorators.py#L347) |
-| ti chiedono "in che ordine vengono applicati/eseguiti più decoratori?". | [`ordine_dei_decoratori()`](00_recipes_decorators.py#L360) |
+| the same decorator must work on normal functions AND async def. | [`timed_sync_and_async()`](00_recipes_decorators.py#L211) |
+| you want to allow both @deco and @deco(prefix="..."). | [`with_or_without_parens()`](00_recipes_decorators.py#L231) |
+| plugins, commands, event handlers or routes: you want to register functions by name and call them from configuration/input. | [`register()`](00_recipes_decorators.py#L249) |
+| a class must have ONE instance only (config, pool, shared client). | [`singleton()`](00_recipes_decorators.py#L262) |
+
+**4. OTHER COMMON CASES**
+
+| Use when… | Function |
+|---|---|
+| a SYNCHRONOUS function must not block the caller for more than N seconds. | [`with_timeout()`](00_recipes_decorators.py#L284) |
+| permission/authentication checks before running a function (like route decorators in web frameworks). | [`requires_role()`](00_recipes_decorators.py#L309) |
+| many functions need the same resource (DB connection, client) opened and closed correctly around the call. | [`inject_connection()`](00_recipes_decorators.py#L328) |
+| applying the same decorator to ALL methods of a class. | [`time_all_methods()`](00_recipes_decorators.py#L347) |
+| the question is "in which order are stacked decorators applied/run?". | [`decorator_order()`](00_recipes_decorators.py#L360) |
 
 ## Deep dives
 

@@ -8,58 +8,58 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. ESEGUIRE IN CONCORRENZA**
+**1. RUN CONCURRENTLY**
 
 | Use when… | Function |
 |---|---|
-| devi lanciare tante chiamate async insieme e nessuna dovrebbe fallire. | [`async tutti_insieme()`](00_recipes_asyncio.py#L76) |
-| alcune chiamate possono fallire e vuoi tutti i risultati, con riusciti e falliti separati. | [`async ok_e_falliti()`](00_recipes_asyncio.py#L87) |
-| vuoi gestire ogni risultato appena è pronto (salvare, mostrare progresso, streaming verso il client). | [`async man_mano_che_arrivano()`](00_recipes_asyncio.py#L102) |
-| "tutto o niente": se una chiamata fallisce le altre sono inutili e vanno CANCELLATE (fail-fast, structured concurrency). | [`async al_primo_errore_cancella_tutto()`](00_recipes_asyncio.py#L121) |
-| chiedi la stessa cosa a più sorgenti e ti basta la PRIMA risposta valida (repliche, provider alternativi, hedging). | [`async primo_che_risponde()`](00_recipes_asyncio.py#L134) |
+| you start many async calls together and none of them should fail. | [`async run_all()`](00_recipes_asyncio.py#L76) |
+| some calls may fail and you want every result, with successes and failures kept apart. | [`async collect_errors()`](00_recipes_asyncio.py#L87) |
+| you want to handle each result as soon as it's ready (save it, show progress, stream it to the client). | [`async as_they_arrive()`](00_recipes_asyncio.py#L102) |
+| "all or nothing": if one call fails the others are useless and should be CANCELLED (fail-fast, structured concurrency). | [`async cancel_all_on_first_error()`](00_recipes_asyncio.py#L121) |
+| you ask several sources for the same thing and the FIRST valid answer is enough (replicas, fallback providers, hedging). | [`async first_to_answer()`](00_recipes_asyncio.py#L134) |
 
-**2. LIMITARE: CONCORRENZA, RATE, TEMPO**
-
-| Use when… | Function |
-|---|---|
-| hai migliaia di chiamate ma il server (o tu) ne regge solo N insieme. | [`async con_limite_concorrenza()`](00_recipes_asyncio.py#L160) |
-| l'API accetta al massimo N richieste al secondo (altrimenti 429). | [`async con_rate_limit()`](00_recipes_asyncio.py#L176) |
-| una singola chiamata non deve durare più di N secondi. | [`async con_timeout()`](00_recipes_asyncio.py#L197) |
-| hai un budget di tempo per TUTTO il batch e prendi ciò che arriva. | [`async con_scadenza_totale()`](00_recipes_asyncio.py#L211) |
-| una chiamata può fallire in modo temporaneo e va riprovata. | [`async con_retry()`](00_recipes_asyncio.py#L227) |
-
-**3. CODE E WORKER**
+**2. LIMIT: CONCURRENCY, RATE, TIME**
 
 | Use when… | Function |
 |---|---|
-| tantissimi item, o item che arrivano nel tempo (producer/consumer); vuoi N worker fissi e memoria limitata. | [`async worker_pool()`](00_recipes_asyncio.py#L251) |
-| serve un'attività ripetuta in background (heartbeat, refresh token, polling) da fermare in modo pulito. | [`async task_periodico()`](00_recipes_asyncio.py#L279) |
-| vuoi esporre i risultati come stream (`async for`), es. risposta in streaming, paginazione di un'API. | [`async stream_risultati()`](00_recipes_asyncio.py#L311) |
+| you have thousands of calls but the server (or you) can only handle N at once. | [`async with_concurrency_limit()`](00_recipes_asyncio.py#L160) |
+| the API accepts at most N requests per second (otherwise 429). | [`async with_rate_limit()`](00_recipes_asyncio.py#L176) |
+| a single call must not take longer than N seconds. | [`async with_timeout()`](00_recipes_asyncio.py#L197) |
+| you have a time budget for the WHOLE batch and take whatever arrives. | [`async with_total_deadline()`](00_recipes_asyncio.py#L211) |
+| a call can fail transiently and should be retried. | [`async with_retry()`](00_recipes_asyncio.py#L227) |
 
-**4. CODICE SINCRONO E CPU DENTRO ASYNC**
-
-| Use when… | Function |
-|---|---|
-| devi usare una libreria SINCRONA (requests, SDK, file, time.sleep) dentro codice async. | [`async chiama_funzione_bloccante()`](00_recipes_asyncio.py#L328) |
-| in un'app async devi fare calcoli pesanti (parsing, hashing, ML). | [`async cpu_in_processi()`](00_recipes_asyncio.py#L339) |
-
-**5. STATO CONDIVISO IN ASYNC**
+**3. QUEUES AND WORKERS**
 
 | Use when… | Function |
 |---|---|
-| più coroutine aggiornano lo stesso stato e TRA lettura e scrittura c'è un await (es. leggi saldo, await chiamata, scrivi saldo). | [`ContatoreAsync`](00_recipes_asyncio.py#L358) |
-| molte coroutine chiedono la stessa cosa nello stesso momento (cache miss) e vuoi UNA sola chiamata reale (singleflight). | [`async una_sola_volta_per_chiave()`](00_recipes_asyncio.py#L378) |
+| a huge number of items, or items that arrive over time (producer/consumer); you want N fixed workers and bounded memory. | [`async worker_pool()`](00_recipes_asyncio.py#L251) |
+| you need a repeating background task (heartbeat, token refresh, polling) that can be stopped cleanly. | [`async periodic_task()`](00_recipes_asyncio.py#L279) |
+| you want to expose results as a stream (`async for`), e.g. a streaming response or paginating an API. | [`async stream_results()`](00_recipes_asyncio.py#L311) |
 
-**6. COMBINAZIONI TIPICHE DA COLLOQUIO**
+**4. SYNC CODE AND CPU WORK INSIDE ASYNC**
 
 | Use when… | Function |
 |---|---|
-| il caso classico: "scarica N URL in parallelo, massimo K insieme, riprova gli errori temporanei, dammi riusciti e falliti". | [`async parallelo_con_retry()`](00_recipes_asyncio.py#L394) |
-| vuoi limitare la concorrenza PER host/utente/tenant (es. max 2 richieste insieme verso lo stesso dominio), non globalmente. | [`async limite_per_chiave()`](00_recipes_asyncio.py#L420) |
-| più fasi (scarica -> elabora -> salva) che devono lavorare in parallelo tra loro, ognuna con i suoi worker. | [`async pipeline_a_stadi()`](00_recipes_asyncio.py#L437) |
-| N coroutine devono partire tutte quando arriva un segnale (es. "via!" dopo il setup), o aspettare che qualcosa sia pronto. | [`async avvia_tutti_insieme()`](00_recipes_asyncio.py#L474) |
-| "fire and forget": avviare un lavoro (log, notifica, metrica) senza aspettarlo. | [`lancia_in_background()`](00_recipes_asyncio.py#L496) |
-| sei in codice SINCRONO (script, test, vecchia libreria) e devi usare una funzione async. | [`chiama_async_da_codice_sync()`](00_recipes_asyncio.py#L516) |
+| you must use a SYNCHRONOUS library (requests, SDK, files, time.sleep) inside async code. | [`async call_blocking_function()`](00_recipes_asyncio.py#L328) |
+| in an async app you need heavy computation (parsing, hashing, ML). | [`async cpu_in_processes()`](00_recipes_asyncio.py#L339) |
+
+**5. SHARED STATE IN ASYNC**
+
+| Use when… | Function |
+|---|---|
+| several coroutines update the same state and there's an await BETWEEN read and write (e.g. read balance, await a call, write balance). | [`AsyncCounter`](00_recipes_asyncio.py#L358) |
+| many coroutines ask for the same thing at the same moment (cache miss) and you want ONE real call (singleflight). | [`async once_per_key()`](00_recipes_asyncio.py#L378) |
+
+**6. COMMON COMBINATIONS**
+
+| Use when… | Function |
+|---|---|
+| the classic case: "download N URLs in parallel, at most K at once, retry transient errors, give me successes and failures". | [`async parallel_with_retry()`](00_recipes_asyncio.py#L394) |
+| you want to limit concurrency PER host/user/tenant (e.g. at most 2 concurrent requests to the same domain), not globally. | [`async limit_per_key()`](00_recipes_asyncio.py#L420) |
+| several phases (download -> process -> save) that should run in parallel with each other, each with its own workers. | [`async staged_pipeline()`](00_recipes_asyncio.py#L437) |
+| N coroutines must all start when a signal arrives (e.g. "go!" after setup), or wait until something is ready. | [`async start_all_at_once()`](00_recipes_asyncio.py#L474) |
+| "fire and forget": start some work (log, notification, metric) without waiting for it. | [`fire_and_forget()`](00_recipes_asyncio.py#L496) |
+| you're in SYNCHRONOUS code (script, test, legacy library) and need to use an async function. | [`call_async_from_sync()`](00_recipes_asyncio.py#L516) |
 
 ## Deep dives
 

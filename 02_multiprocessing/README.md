@@ -8,36 +8,36 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. ESEGUIRE CALCOLI IN PARALLELO**
+**1. RUN COMPUTATIONS IN PARALLEL**
 
 | Use when… | Function |
 |---|---|
-| lavoro CPU-bound (calcoli, parsing, compressione, immagini) su tanti elementi indipendenti. | [`parallelo_cpu()`](00_recipes_multiprocessing.py#L59) |
-| hai MOLTI task piccoli (migliaia/milioni di elementi veloci). | [`parallelo_cpu_tanti_piccoli()`](00_recipes_multiprocessing.py#L71) |
-| alcuni calcoli possono sollevare eccezioni e vuoi comunque tutti i risultati, separati in riusciti e falliti. | [`parallelo_cpu_ok_e_falliti()`](00_recipes_multiprocessing.py#L84) |
-| vuoi processare i risultati appena pronti senza tenerli tutti in memoria e non ti interessa l'ordine. | [`parallelo_cpu_risultati_in_streaming()`](00_recipes_multiprocessing.py#L103) |
-| devi aggregare tanti dati (contare parole, sommare statistiche) in parallelo. | [`map_reduce()`](00_recipes_multiprocessing.py#L117) |
-| un calcolo potrebbe non terminare (input patologico) e vuoi ucciderlo davvero dopo N secondi. | [`con_timeout()`](00_recipes_multiprocessing.py#L139) |
+| CPU-bound work (computation, parsing, compression, images) on many independent items. | [`parallel_cpu()`](00_recipes_multiprocessing.py#L59) |
+| you have MANY small tasks (thousands/millions of fast items). | [`parallel_cpu_many_small()`](00_recipes_multiprocessing.py#L71) |
+| some computations may raise and you still want every result, split into successes and failures. | [`parallel_cpu_collect_errors()`](00_recipes_multiprocessing.py#L84) |
+| you want to handle results as soon as they're ready without keeping them all in memory, and order doesn't matter. | [`parallel_cpu_streaming_results()`](00_recipes_multiprocessing.py#L103) |
+| you need to aggregate lots of data (count words, sum statistics) in parallel. | [`map_reduce()`](00_recipes_multiprocessing.py#L117) |
+| a computation might never finish (pathological input) and you want to really kill it after N seconds. | [`with_timeout()`](00_recipes_multiprocessing.py#L139) |
 
-**2. RISORSE E STATO TRA PROCESSI**
-
-| Use when… | Function |
-|---|---|
-| ogni processo ha bisogno di una risorsa costosa (modello ML, connessione, dizionario grande) da caricare UNA volta, non per item. | [`risorsa_costosa_per_processo()`](00_recipes_multiprocessing.py#L183) |
-| devi davvero condividere un numero tra processi (contatore globale). | [`contatore_condiviso_tra_processi()`](00_recipes_multiprocessing.py#L201) |
-| più processi devono scrivere in una struttura dati comune (dict, list). | [`dizionario_condiviso_tra_processi()`](00_recipes_multiprocessing.py#L221) |
-| pipeline producer/consumer con lavoro CPU pesante per item. | [`producer_consumer_processi()`](00_recipes_multiprocessing.py#L243) |
-| non sai se usare thread, processi o asyncio. | [`scegli_thread_o_processi()`](00_recipes_multiprocessing.py#L265) |
-
-**3. ALTRI CASI TIPICI**
+**2. RESOURCES AND STATE ACROSS PROCESSES**
 
 | Use when… | Function |
 |---|---|
-| la funzione da parallelizzare prende PIÙ argomenti. | [`piu_argomenti()`](00_recipes_multiprocessing.py#L284) |
-| lavoro in processi che può fallire in modo temporaneo e va riprovato. | [`parallelo_cpu_con_retry()`](00_recipes_multiprocessing.py#L305) |
-| "tutto o niente": al primo errore non ha senso continuare. | [`parallelo_cpu_stop_al_primo_errore()`](00_recipes_multiprocessing.py#L318) |
-| calcoli lunghi in processi e vuoi mostrare l'avanzamento. | [`parallelo_cpu_con_progresso()`](00_recipes_multiprocessing.py#L336) |
-| un array GRANDE deve essere letto da più processi e copiarlo (pickle) a ciascuno costerebbe troppo. | [`memoria_condivisa_grande_array()`](00_recipes_multiprocessing.py#L365) |
+| each process needs an expensive resource (ML model, connection, large dictionary) loaded ONCE, not per item. | [`expensive_resource_per_process()`](00_recipes_multiprocessing.py#L183) |
+| you really need to share a number between processes (global counter). | [`shared_counter_across_processes()`](00_recipes_multiprocessing.py#L201) |
+| several processes must write into a common data structure (dict, list). | [`shared_dict_across_processes()`](00_recipes_multiprocessing.py#L221) |
+| a producer/consumer pipeline with heavy CPU work per item. | [`producer_consumer_processes()`](00_recipes_multiprocessing.py#L243) |
+| you're not sure whether to use threads, processes or asyncio. | [`choose_threads_or_processes()`](00_recipes_multiprocessing.py#L265) |
+
+**3. OTHER COMMON CASES**
+
+| Use when… | Function |
+|---|---|
+| the function you parallelise takes SEVERAL arguments. | [`multiple_arguments()`](00_recipes_multiprocessing.py#L284) |
+| work in processes that can fail transiently and should be retried. | [`parallel_cpu_with_retry()`](00_recipes_multiprocessing.py#L305) |
+| "all or nothing": after the first error there is no point continuing. | [`parallel_cpu_fail_fast()`](00_recipes_multiprocessing.py#L318) |
+| long computations in processes and you want to show progress. | [`parallel_cpu_with_progress()`](00_recipes_multiprocessing.py#L336) |
+| a LARGE array must be read by several processes and copying it (pickle) to each one would be too expensive. | [`shared_memory_large_array()`](00_recipes_multiprocessing.py#L365) |
 
 ## Deep dives
 

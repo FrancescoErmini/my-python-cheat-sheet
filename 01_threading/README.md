@@ -8,46 +8,46 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. ESEGUIRE IN PARALLELO**
+**1. RUN IN PARALLEL**
 
 | Use when… | Function |
 |---|---|
-| devi applicare la stessa funzione a tanti elementi e nessuno fallisce (o vuoi che il primo errore fermi tutto). | [`parallelo_map()`](00_recipes_threading.py#L73) |
-| alcune chiamate possono fallire e vuoi comunque TUTTI i risultati, con riusciti e falliti separati. | [`parallelo_ok_e_falliti()`](00_recipes_threading.py#L85) |
-| vuoi elaborare ogni risultato appena arriva (salvarlo, stampare l'avanzamento "7/20") invece di aspettare la fine. | [`parallelo_con_progresso()`](00_recipes_threading.py#L105) |
-| chiamate in parallelo che possono fallire in modo TEMPORANEO (timeout, rete, 429) e vanno riprovate. | [`parallelo_con_retry()`](00_recipes_threading.py#L124) |
-| hai un tempo massimo TOTALE e vuoi i risultati arrivati entro quel tempo, scartando i lenti. | [`parallelo_con_timeout()`](00_recipes_threading.py#L146) |
-| se un elemento fallisce non ha senso continuare (fail-fast), es. validazione di un batch "tutto o niente". | [`parallelo_stop_al_primo_errore()`](00_recipes_threading.py#L164) |
-| puoi chiedere la stessa cosa a più sorgenti (repliche, mirror, provider) e ti basta la PRIMA risposta valida (hedging / race). | [`primo_che_risponde()`](00_recipes_threading.py#L184) |
+| you apply the same function to many items and none of them fails (or you want the first error to stop everything). | [`parallel_map()`](00_recipes_threading.py#L73) |
+| some calls may fail and you still want ALL the results, with successes and failures kept apart. | [`parallel_collect_errors()`](00_recipes_threading.py#L85) |
+| you want to handle each result as soon as it arrives (save it, print progress "7/20") instead of waiting for the end. | [`parallel_with_progress()`](00_recipes_threading.py#L105) |
+| parallel calls that can fail TRANSIENTLY (timeout, network, 429) and should be retried. | [`parallel_with_retry()`](00_recipes_threading.py#L124) |
+| you have a TOTAL time budget and want whatever finished within it, dropping the slow ones. | [`parallel_with_timeout()`](00_recipes_threading.py#L146) |
+| if one item fails there is no point continuing (fail-fast), e.g. validating an "all or nothing" batch. | [`parallel_fail_fast()`](00_recipes_threading.py#L164) |
+| you can ask several sources for the same thing (replicas, mirrors, providers) and the FIRST valid answer is enough (hedging / race). | [`first_to_answer()`](00_recipes_threading.py#L184) |
 
-**2. STATO CONDIVISO TRA THREAD**
-
-| Use when… | Function |
-|---|---|
-| più thread incrementano un contatore globale (chiamate riuscite, errori, byte scaricati...). | [`ContatoreThreadSafe`](00_recipes_threading.py#L210) |
-| il contatore condiviso è un collo di bottiglia (milioni di incrementi). | [`conta_con_subtotali()`](00_recipes_threading.py#L233) |
-| più thread leggono/scrivono la stessa mappa e fanno "se non c'è, crealo" (check-then-act), es. cache, registro sessioni. | [`DizionarioThreadSafe`](00_recipes_threading.py#L246) |
-| usi threading.Thread "a mano" e devi raccogliere i risultati. | [`raccogli_risultati_da_thread()`](00_recipes_threading.py#L271) |
-| un oggetto NON è thread-safe (sessione HTTP, connessione sqlite, parser) e vuoi un'istanza separata per ogni thread. | [`oggetto_per_thread()`](00_recipes_threading.py#L295) |
-
-**3. CODE, WORKER, PRODUCER / CONSUMER**
+**2. SHARED STATE BETWEEN THREADS**
 
 | Use when… | Function |
 |---|---|
-| gli elementi arrivano nel tempo (stream, file, altra coda) o sono troppi per creare un future ciascuno; vuoi N worker fissi. | [`producer_consumer()`](00_recipes_threading.py#L315) |
-| il lavoro ha più fasi (scarica -> elabora -> salva) e vuoi che le fasi lavorino in parallelo tra loro. | [`pipeline_a_stadi()`](00_recipes_threading.py#L354) |
-| serve un'attività periodica in background (heartbeat, flush metriche, polling) da fermare in modo pulito. | [`worker_in_background_fermabile()`](00_recipes_threading.py#L387) |
+| several threads increment a global counter (successful calls, errors, bytes downloaded...). | [`ThreadSafeCounter`](00_recipes_threading.py#L210) |
+| the shared counter is a bottleneck (millions of increments). | [`count_with_subtotals()`](00_recipes_threading.py#L233) |
+| several threads read/write the same map and do "create it if missing" (check-then-act), e.g. a cache or a session registry. | [`ThreadSafeDict`](00_recipes_threading.py#L246) |
+| you use threading.Thread directly and need to collect the results. | [`collect_results_from_threads()`](00_recipes_threading.py#L271) |
+| an object is NOT thread-safe (HTTP session, sqlite connection, parser) and you want a separate instance per thread. | [`per_thread_object()`](00_recipes_threading.py#L295) |
 
-**4. LIMITARE, COORDINARE, EVITARE DEADLOCK**
+**3. QUEUES, WORKERS, PRODUCER / CONSUMER**
 
 | Use when… | Function |
 |---|---|
-| hai tanti thread ma una risorsa che regge solo N accessi insieme (API con limite di connessioni, licenze, GPU). | [`limita_accesso_risorsa()`](00_recipes_threading.py#L413) |
-| chiamate in parallelo verso un'API con limite "N richieste al secondo". | [`pool_con_rate_limit()`](00_recipes_threading.py#L441) |
-| vuoi che N thread partano nello STESSO istante (test di carico, riprodurre una race condition). | [`avvia_tutti_insieme()`](00_recipes_threading.py#L466) |
-| un thread deve aspettare che un altro produca qualcosa (wait/notify), senza fare polling. | [`aspetta_condizione()`](00_recipes_threading.py#L491) |
-| un'operazione deve prendere DUE (o più) lock insieme, es. trasferimento tra due conti, aggiornare due risorse. | [`trasferisci_senza_deadlock()`](00_recipes_threading.py#L517) |
-| un metodo protetto da lock chiama un ALTRO metodo che prende lo stesso lock (es. deposita_due_volte -> deposita). | [`RisorsaConMetodiAnnidati`](00_recipes_threading.py#L532) |
+| items arrive over time (stream, file, another queue) or are too many to create one future each; you want N fixed workers. | [`producer_consumer()`](00_recipes_threading.py#L315) |
+| the work has several phases (download -> process -> save) and you want the phases to run in parallel with each other. | [`staged_pipeline()`](00_recipes_threading.py#L354) |
+| you need a periodic background task (heartbeat, metrics flush, polling) that can be stopped cleanly. | [`stoppable_background_worker()`](00_recipes_threading.py#L387) |
+
+**4. LIMIT, COORDINATE, AVOID DEADLOCK**
+
+| Use when… | Function |
+|---|---|
+| you have many threads but a resource that only handles N concurrent users (API with a connection limit, licences, GPU). | [`limit_resource_access()`](00_recipes_threading.py#L413) |
+| parallel calls to an API limited to "N requests per second". | [`pool_with_rate_limit()`](00_recipes_threading.py#L441) |
+| you want N threads to start at the SAME instant (load testing, reproducing a race condition). | [`start_all_at_once()`](00_recipes_threading.py#L466) |
+| one thread must wait until another produces something (wait/notify), without polling. | [`wait_for_condition()`](00_recipes_threading.py#L491) |
+| an operation must take TWO (or more) locks together, e.g. a transfer between two accounts, updating two resources. | [`transfer_without_deadlock()`](00_recipes_threading.py#L517) |
+| a lock-protected method calls ANOTHER method that takes the same lock (e.g. deposit_twice -> deposit). | [`ResourceWithNestedMethods`](00_recipes_threading.py#L532) |
 
 ## Deep dives
 

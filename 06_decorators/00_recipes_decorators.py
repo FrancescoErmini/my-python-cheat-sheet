@@ -1,43 +1,43 @@
 """
-RICETTE DECORATORI - aggiungere comportamento a una funzione senza modificarla
-===============================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 06_decorators/00_recipes_decorators.py`
+DECORATOR RECIPES - add behaviour to a function without changing it
+===================================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 06_decorators/00_recipes_decorators.py`
 
-Schema base:   def deco(fn): @wraps(fn) def wrapper(*a, **kw): ...; return fn(*a, **kw); return wrapper
-Con argomenti: def deco(arg): def decoratore(fn): ...; return decoratore   (un livello in più)
+Basic shape:     def deco(fn): @wraps(fn) def wrapper(*a, **kw): ...; return fn(*a, **kw); return wrapper
+With arguments:  def deco(arg): def decorator(fn): ...; return decorator   (one more level)
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. OSSERVARE
+1. OBSERVE
 
-  - cronometra()                           vuoi sapere quanto impiega una funzione (il decoratore più chiesto).
-  - logga()                                tracciare chiamate: argomenti, risultato, eccezioni.
-  - conta_chiamate                         il decoratore deve avere STATO accessibile da fuori (contatore, metriche).
+  - timed()                                you want to know how long a function takes (the most common decorator).
+  - logged()                               tracing calls: arguments, result, exceptions.
+  - count_calls                            the decorator needs STATE accessible from outside (counter, metrics).
 
-2. RENDERE ROBUSTO
+2. MAKE IT ROBUST
 
-  - riprova()                              @riprova(tentativi=3, eccezioni=(TimeoutError,)) su chiamate instabili.
-  - limita_frequenza()                     una funzione non deve essere chiamata più di N volte al secondo (API esterna con rate limit).
-  - memoizza()                             ti chiedono di scrivere la cache "a mano" come decoratore.
-  - valida_tipi()                          vuoi controllare a RUNTIME che gli argomenti rispettino le annotazioni.
-  - deprecata()                            una funzione sta per essere rimossa e vuoi avvisare chi la usa.
+  - retry()                                @retry(attempts=3, exceptions=(TimeoutError,)) on flaky calls.
+  - rate_limited()                         a function must not be called more than N times per second (external API with a rate limit).
+  - memoize()                              you need to write a cache "by hand" as a decorator.
+  - check_types()                          you want to check at RUNTIME that arguments match the annotations.
+  - deprecated()                           a function is about to be removed and you want to warn its callers.
 
-3. CASI AVANZATI
+3. ADVANCED CASES
 
-  - cronometra_sync_e_async()              lo stesso decoratore deve funzionare su funzioni normali E async def.
-  - con_o_senza_parentesi()                vuoi poter scrivere sia @deco che @deco(prefisso="...").
-  - registra()                             plugin, comandi, handler di eventi o route: vuoi registrare funzioni per nome e chiamarle da configurazione/input.
-  - singleton()                            una classe deve avere UNA sola istanza (config, pool, client condiviso).
+  - timed_sync_and_async()                 the same decorator must work on normal functions AND async def.
+  - with_or_without_parens()               you want to allow both @deco and @deco(prefix="...").
+  - register()                             plugins, commands, event handlers or routes: you want to register functions by name and call them from configuration/input.
+  - singleton()                            a class must have ONE instance only (config, pool, shared client).
 
-4. ALTRI CASI TIPICI
+4. OTHER COMMON CASES
 
-  - con_timeout()                          una funzione SINCRONA non deve bloccare il chiamante oltre N secondi.
-  - richiede_ruolo()                       controllo di permessi/autenticazione prima di eseguire una funzione (come i decoratori delle route nei web framework).
-  - inietta_connessione()                  molte funzioni hanno bisogno della stessa risorsa (connessione DB, client) aperta e chiusa correttamente attorno alla chiamata.
-  - misura_metodi()                        applicare lo stesso decoratore a TUTTI i metodi di una classe.
-  - ordine_dei_decoratori()                ti chiedono "in che ordine vengono applicati/eseguiti più decoratori?".
+  - with_timeout()                         a SYNCHRONOUS function must not block the caller for more than N seconds.
+  - requires_role()                        permission/authentication checks before running a function (like route decorators in web frameworks).
+  - inject_connection()                    many functions need the same resource (DB connection, client) opened and closed correctly around the call.
+  - time_all_methods()                     applying the same decorator to ALL methods of a class.
+  - decorator_order()                      the question is "in which order are stacked decorators applied/run?".
 <!-- /INDEX -->
 """
 import asyncio
@@ -51,29 +51,29 @@ from typing import Any
 
 
 # =============================================================================
-# 1. OSSERVARE
+# 1. OBSERVE
 # =============================================================================
-def cronometra(fn: Callable) -> Callable:
+def timed(fn: Callable) -> Callable:
     """
-    USE WHEN:   vuoi sapere quanto impiega una funzione (il decoratore più chiesto).
-    WHAT IT DOES:misura con perf_counter e stampa, anche se la funzione solleva (finally).
-    WATCH OUT:  functools.wraps conserva nome e docstring dell'originale.
+    USE WHEN:     you want to know how long a function takes (the most common decorator).
+    WHAT IT DOES: measures with perf_counter and prints, even if the function raises (finally).
+    WATCH OUT:    functools.wraps keeps the original's name and docstring.
     """
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
-        inizio = time.perf_counter()
+        start = time.perf_counter()
         try:
             return fn(*args, **kwargs)
         finally:
-            print(f"   [cronometra] {fn.__name__}: {time.perf_counter() - inizio:.3f}s")
+            print(f"   [timed] {fn.__name__}: {time.perf_counter() - start:.3f}s")
     return wrapper
 
 
-def logga(fn: Callable) -> Callable:
+def logged(fn: Callable) -> Callable:
     """
-    USE WHEN:   tracciare chiamate: argomenti, risultato, eccezioni.
-    WHAT IT DOES:stampa ingresso/uscita; in caso di errore lo registra e lo rilancia.
-    WATCH OUT:  non loggare dati sensibili (password, token, dati personali).
+    USE WHEN:     tracing calls: arguments, result, exceptions.
+    WHAT IT DOES: prints entry/exit; on error it records it and re-raises.
+    WATCH OUT:    don't log sensitive data (passwords, tokens, personal data).
     """
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
@@ -81,85 +81,85 @@ def logga(fn: Callable) -> Callable:
         try:
             r = fn(*args, **kwargs)
         except Exception as e:
-            print(f"   [log] {fn.__name__} ha sollevato {e!r}")
+            print(f"   [log] {fn.__name__} raised {e!r}")
             raise
         print(f"   [log] {fn.__name__} -> {r!r}")
         return r
     return wrapper
 
 
-class conta_chiamate:
+class count_calls:
     """
-    USE WHEN:   il decoratore deve avere STATO accessibile da fuori (contatore, metriche).
-    WHAT IT DOES:decoratore a classe: __init__ riceve fn, __call__ la esegue;
-                lo stato sta nell'istanza (f.chiamate).
-    WATCH OUT:  su metodi di classe serve anche __get__; per le funzioni va bene così.
+    USE WHEN:     the decorator needs STATE accessible from outside (counter, metrics).
+    WHAT IT DOES: class-based decorator: __init__ receives fn, __call__ runs it;
+                  the state lives on the instance (f.calls).
+    WATCH OUT:    on methods you also need __get__; for plain functions this is enough.
     """
 
     def __init__(self, fn: Callable) -> None:
         functools.update_wrapper(self, fn)
-        self.fn, self.chiamate = fn, 0
+        self.fn, self.calls = fn, 0
         self._lock = threading.Lock()
 
     def __call__(self, *args, **kwargs):
         with self._lock:
-            self.chiamate += 1
+            self.calls += 1
         return self.fn(*args, **kwargs)
 
 
 # =============================================================================
-# 2. RENDERE ROBUSTO
+# 2. MAKE IT ROBUST
 # =============================================================================
-def riprova(tentativi: int = 3, eccezioni: tuple = (Exception,), attesa: float = 0.05):
+def retry(attempts: int = 3, exceptions: tuple = (Exception,), delay: float = 0.05):
     """
-    USE WHEN:   @riprova(tentativi=3, eccezioni=(TimeoutError,)) su chiamate instabili.
-    WHAT IT DOES:decoratore CON argomenti; backoff esponenziale tra i tentativi.
-    WATCH OUT:  solo errori temporanei; versione completa con jitter e Retry-After
-                in 10_resilience/00_recipes_resilience.py.
+    USE WHEN:     @retry(attempts=3, exceptions=(TimeoutError,)) on flaky calls.
+    WHAT IT DOES: decorator WITH arguments; exponential backoff between attempts.
+    WATCH OUT:    transient errors only; a full version with jitter and Retry-After
+                  is in 10_resilience/00_recipes_resilience.py.
     """
-    def decoratore(fn):
+    def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            for i in range(tentativi):
+            for i in range(attempts):
                 try:
                     return fn(*args, **kwargs)
-                except eccezioni:
-                    if i == tentativi - 1:
+                except exceptions:
+                    if i == attempts - 1:
                         raise
-                    time.sleep(attesa * 2 ** i)
+                    time.sleep(delay * 2 ** i)
         return wrapper
-    return decoratore
+    return decorator
 
 
-def limita_frequenza(chiamate_al_secondo: float):
+def rate_limited(calls_per_second: float):
     """
-    USE WHEN:   una funzione non deve essere chiamata più di N volte al secondo
-                (API esterna con rate limit).
-    WHAT IT DOES:tiene l'orario del prossimo turno (thread-safe) e dorme se necessario.
-    WATCH OUT:  rallenta il chiamante invece di rifiutare.
+    USE WHEN:     a function must not be called more than N times per second
+                  (external API with a rate limit).
+    WHAT IT DOES: keeps the time of the next slot (thread-safe) and sleeps if needed.
+    WATCH OUT:    it slows the caller down instead of rejecting.
     """
-    intervallo = 1 / chiamate_al_secondo
+    interval = 1 / calls_per_second
 
-    def decoratore(fn):
-        lock, prossimo = threading.Lock(), [0.0]
+    def decorator(fn):
+        lock, next_slot = threading.Lock(), [0.0]
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             with lock:
-                ora = time.monotonic()
-                turno = max(ora, prossimo[0])
-                prossimo[0] = turno + intervallo
-            time.sleep(max(0.0, turno - ora))
+                now = time.monotonic()
+                slot = max(now, next_slot[0])
+                next_slot[0] = slot + interval
+            time.sleep(max(0.0, slot - now))
             return fn(*args, **kwargs)
         return wrapper
-    return decoratore
+    return decorator
 
 
-def memoizza(fn: Callable) -> Callable:
+def memoize(fn: Callable) -> Callable:
     """
-    USE WHEN:   ti chiedono di scrivere la cache "a mano" come decoratore.
-    WHAT IT DOES:dict nella closure, chiave = argomenti posizionali.
-    WATCH OUT:  in produzione: functools.lru_cache / cache (11_caching).
+    USE WHEN:     you need to write a cache "by hand" as a decorator.
+    WHAT IT DOES: a dict in the closure, key = positional arguments.
+    WATCH OUT:    in production: functools.lru_cache / cache (11_caching).
     """
     memo: dict = {}
 
@@ -171,369 +171,369 @@ def memoizza(fn: Callable) -> Callable:
     return wrapper
 
 
-def valida_tipi(fn: Callable) -> Callable:
+def check_types(fn: Callable) -> Callable:
     """
-    USE WHEN:   vuoi controllare a RUNTIME che gli argomenti rispettino le annotazioni.
-    WHAT IT DOES:inspect.signature + bind; per ogni argomento annotato con un tipo
-                semplice fa isinstance, altrimenti TypeError.
-    WATCH OUT:  gestisce solo tipi semplici (int, str...); per dati esterni usa Pydantic.
+    USE WHEN:     you want to check at RUNTIME that arguments match the annotations.
+    WHAT IT DOES: inspect.signature + bind; for each argument annotated with a simple
+                  type it runs isinstance, otherwise raises TypeError.
+    WATCH OUT:    only handles simple types (int, str...); for external data use Pydantic.
     """
-    firma = inspect.signature(fn)
+    sig = inspect.signature(fn)
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
-        for nome, valore in firma.bind(*args, **kwargs).arguments.items():
-            tipo = fn.__annotations__.get(nome)
-            if isinstance(tipo, type) and not isinstance(valore, tipo):
-                raise TypeError(f"{nome} deve essere {tipo.__name__}, non {type(valore).__name__}")
+        for name, value in sig.bind(*args, **kwargs).arguments.items():
+            expected = fn.__annotations__.get(name)
+            if isinstance(expected, type) and not isinstance(value, expected):
+                raise TypeError(f"{name} must be {expected.__name__}, not {type(value).__name__}")
         return fn(*args, **kwargs)
     return wrapper
 
 
-def deprecata(messaggio: str):
+def deprecated(message: str):
     """
-    USE WHEN:   una funzione sta per essere rimossa e vuoi avvisare chi la usa.
-    WHAT IT DOES:emette DeprecationWarning a ogni chiamata.
-    WATCH OUT:  Python 3.13+: @warnings.deprecated.
+    USE WHEN:     a function is about to be removed and you want to warn its callers.
+    WHAT IT DOES: emits a DeprecationWarning on every call.
+    WATCH OUT:    Python 3.13+: @warnings.deprecated.
     """
-    def decoratore(fn):
+    def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            warnings.warn(f"{fn.__name__} è deprecata: {messaggio}", DeprecationWarning, stacklevel=2)
+            warnings.warn(f"{fn.__name__} is deprecated: {message}", DeprecationWarning, stacklevel=2)
             return fn(*args, **kwargs)
         return wrapper
-    return decoratore
+    return decorator
 
 
 # =============================================================================
-# 3. CASI AVANZATI
+# 3. ADVANCED CASES
 # =============================================================================
-def cronometra_sync_e_async(fn: Callable) -> Callable:
+def timed_sync_and_async(fn: Callable) -> Callable:
     """
-    USE WHEN:   lo stesso decoratore deve funzionare su funzioni normali E async def.
-    WHAT IT DOES:se fn è una coroutine function crea un wrapper async con await,
-                altrimenti un wrapper normale.
-    WATCH OUT:  un wrapper sync su una async restituirebbe la coroutine senza eseguirla
-                (e misurerebbe ~0s).
+    USE WHEN:     the same decorator must work on normal functions AND async def.
+    WHAT IT DOES: if fn is a coroutine function it builds an async wrapper with await,
+                  otherwise a normal wrapper.
+    WATCH OUT:    a sync wrapper around an async function would return the coroutine
+                  without running it (and measure ~0s).
     """
     if inspect.iscoroutinefunction(fn):
         @functools.wraps(fn)
-        async def wrapper_async(*args, **kwargs):
-            inizio = time.perf_counter()
+        async def async_wrapper(*args, **kwargs):
+            start = time.perf_counter()
             try:
                 return await fn(*args, **kwargs)
             finally:
-                print(f"   [async] {fn.__name__}: {time.perf_counter() - inizio:.3f}s")
-        return wrapper_async
-    return cronometra(fn)
+                print(f"   [async] {fn.__name__}: {time.perf_counter() - start:.3f}s")
+        return async_wrapper
+    return timed(fn)
 
 
-def con_o_senza_parentesi(fn: Callable | None = None, *, prefisso: str = "[x]"):
+def with_or_without_parens(fn: Callable | None = None, *, prefix: str = "[x]"):
     """
-    USE WHEN:   vuoi poter scrivere sia @deco che @deco(prefisso="...").
-    WHAT IT DOES:se riceve direttamente la funzione la decora, altrimenti restituisce
-                il decoratore (parametri keyword-only dopo *).
-    WATCH OUT:  gli argomenti del decoratore DEVONO essere keyword.
+    USE WHEN:     you want to allow both @deco and @deco(prefix="...").
+    WHAT IT DOES: if it receives the function directly it decorates it, otherwise it returns
+                  the decorator (keyword-only parameters after *).
+    WATCH OUT:    the decorator's arguments MUST be keyword arguments.
     """
-    def decoratore(f):
+    def decorator(f):
         @functools.wraps(f)
         def wrapper(*a, **kw):
-            return f"{prefisso} {f(*a, **kw)}"
+            return f"{prefix} {f(*a, **kw)}"
         return wrapper
-    return decoratore(fn) if fn else decoratore
+    return decorator(fn) if fn else decorator
 
 
-REGISTRO: dict[str, Callable] = {}
+REGISTRY: dict[str, Callable] = {}
 
 
-def registra(nome: str):
+def register(name: str):
     """
-    USE WHEN:   plugin, comandi, handler di eventi o route: vuoi registrare funzioni
-                per nome e chiamarle da configurazione/input.
-    WHAT IT DOES:salva la funzione in un dict e la restituisce INVARIATA.
-    WATCH OUT:  la registrazione avviene all'import del modulo.
+    USE WHEN:     plugins, commands, event handlers or routes: you want to register functions
+                  by name and call them from configuration/input.
+    WHAT IT DOES: stores the function in a dict and returns it UNCHANGED.
+    WATCH OUT:    registration happens when the module is imported.
     """
-    def decoratore(fn):
-        REGISTRO[nome] = fn
+    def decorator(fn):
+        REGISTRY[name] = fn
         return fn
-    return decoratore
+    return decorator
 
 
 def singleton(cls):
     """
-    USE WHEN:   una classe deve avere UNA sola istanza (config, pool, client condiviso).
-    WHAT IT DOES:decoratore di CLASSE: sostituisce la classe con una funzione che crea
-                l'istanza la prima volta (sotto lock) e poi restituisce sempre quella.
-    WATCH OUT:  spesso basta un'istanza a livello di modulo o la dependency injection.
+    USE WHEN:     a class must have ONE instance only (config, pool, shared client).
+    WHAT IT DOES: CLASS decorator: replaces the class with a function that creates the
+                  instance the first time (under a lock) and then always returns it.
+    WATCH OUT:    often a module-level instance or dependency injection is enough.
     """
-    istanze: dict = {}
+    instances: dict = {}
     lock = threading.Lock()
 
     @functools.wraps(cls)
     def get(*args, **kwargs):
         with lock:
-            if cls not in istanze:
-                istanze[cls] = cls(*args, **kwargs)
-        return istanze[cls]
+            if cls not in instances:
+                instances[cls] = cls(*args, **kwargs)
+        return instances[cls]
     return get
 
 
 # =============================================================================
-# 4. ALTRI CASI TIPICI
+# 4. OTHER COMMON CASES
 # =============================================================================
-def con_timeout(secondi: float):
+def with_timeout(seconds: float):
     """
-    USE WHEN:   una funzione SINCRONA non deve bloccare il chiamante oltre N secondi.
-    WHAT IT DOES:la esegue in un thread e aspetta future.result(timeout); allo scadere
-                solleva TimeoutError.
-    WATCH OUT:  il thread continua in background (non si può uccidere). Per async:
-                asyncio.timeout. Per uccidere davvero: un processo.
+    USE WHEN:     a SYNCHRONOUS function must not block the caller for more than N seconds.
+    WHAT IT DOES: runs it in a thread and waits on future.result(timeout); when time is up
+                  it raises TimeoutError.
+    WATCH OUT:    the thread keeps running in the background (it can't be killed). For async:
+                  asyncio.timeout. To really kill it: a process.
     """
     from concurrent.futures import ThreadPoolExecutor
     from concurrent.futures import TimeoutError as FuturesTimeout
 
-    def decoratore(fn):
+    def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             pool = ThreadPoolExecutor(1)
             try:
-                return pool.submit(fn, *args, **kwargs).result(timeout=secondi)
+                return pool.submit(fn, *args, **kwargs).result(timeout=seconds)
             except FuturesTimeout:
-                raise TimeoutError(f"{fn.__name__} oltre {secondi}s") from None
+                raise TimeoutError(f"{fn.__name__} exceeded {seconds}s") from None
             finally:
                 pool.shutdown(wait=False)
         return wrapper
-    return decoratore
+    return decorator
 
 
-def richiede_ruolo(ruolo: str):
+def requires_role(role: str):
     """
-    USE WHEN:   controllo di permessi/autenticazione prima di eseguire una funzione
-                (come i decoratori delle route nei web framework).
-    WHAT IT DOES:legge l'utente dal primo argomento e solleva PermissionError se non
-                ha il ruolo.
-    WATCH OUT:  funziona anche sui METODI se l'utente è il secondo argomento: adatta
-                la posizione (args[1] dopo self).
+    USE WHEN:     permission/authentication checks before running a function
+                  (like route decorators in web frameworks).
+    WHAT IT DOES: reads the user from the first argument and raises PermissionError if they
+                  don't have the role.
+    WATCH OUT:    on METHODS the user is the second argument: adjust the position
+                  (args[1] after self).
     """
-    def decoratore(fn):
+    def decorator(fn):
         @functools.wraps(fn)
-        def wrapper(utente: dict, *args, **kwargs):
-            if ruolo not in utente.get("ruoli", []):
-                raise PermissionError(f"{utente.get('nome')} non ha il ruolo {ruolo}")
-            return fn(utente, *args, **kwargs)
+        def wrapper(user: dict, *args, **kwargs):
+            if role not in user.get("roles", []):
+                raise PermissionError(f"{user.get('name')} lacks the {role} role")
+            return fn(user, *args, **kwargs)
         return wrapper
-    return decoratore
+    return decorator
 
 
-def inietta_connessione(fabbrica: Callable[[], Any]):
+def inject_connection(factory: Callable[[], Any]):
     """
-    USE WHEN:   molte funzioni hanno bisogno della stessa risorsa (connessione DB,
-                client) aperta e chiusa correttamente attorno alla chiamata.
-    WHAT IT DOES:apre la risorsa, la passa come keyword `conn`, la chiude in finally.
-    WATCH OUT:  la firma della funzione deve accettare `conn`.
+    USE WHEN:     many functions need the same resource (DB connection, client)
+                  opened and closed correctly around the call.
+    WHAT IT DOES: opens the resource, passes it as the keyword `conn`, closes it in finally.
+    WATCH OUT:    the function's signature must accept `conn`.
     """
-    def decoratore(fn):
+    def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            conn = fabbrica()
+            conn = factory()
             try:
                 return fn(*args, conn=conn, **kwargs)
             finally:
                 conn.close()
         return wrapper
-    return decoratore
+    return decorator
 
 
-def misura_metodi(cls):
+def time_all_methods(cls):
     """
-    USE WHEN:   applicare lo stesso decoratore a TUTTI i metodi di una classe.
-    WHAT IT DOES:decoratore di classe: scorre gli attributi e avvolge ogni metodo
-                pubblico con cronometra.
-    WATCH OUT:  salta i dunder (__init__ ecc.) e gli attributi non funzione.
+    USE WHEN:     applying the same decorator to ALL methods of a class.
+    WHAT IT DOES: class decorator: walks the attributes and wraps every public
+                  method with timed.
+    WATCH OUT:    skips dunders (__init__ etc.) and non-function attributes.
     """
-    for nome, attr in list(vars(cls).items()):
-        if callable(attr) and not nome.startswith("_"):
-            setattr(cls, nome, cronometra(attr))
+    for name, attr in list(vars(cls).items()):
+        if callable(attr) and not name.startswith("_"):
+            setattr(cls, name, timed(attr))
     return cls
 
 
-def ordine_dei_decoratori() -> list[str]:
+def decorator_order() -> list[str]:
     """
-    USE WHEN:   ti chiedono "in che ordine vengono applicati/eseguiti più decoratori?".
-    WHAT IT DOES:@a sopra @b sopra def f  ==  f = a(b(f)). Applicati dal BASSO verso
-                l'alto; eseguiti dall'ALTO (a entra per primo, esce per ultimo).
-    WATCH OUT:  @cronometra sopra @riprova misura tutti i tentativi; sotto, ognuno.
+    USE WHEN:     the question is "in which order are stacked decorators applied/run?".
+    WHAT IT DOES: @a above @b above def f  ==  f = a(b(f)). Applied BOTTOM-up;
+                  run TOP-down (a enters first and exits last).
+    WATCH OUT:    @timed above @retry measures all attempts together; below, each one.
     """
-    traccia: list[str] = []
+    trace: list[str] = []
 
-    def etichetta(nome):
+    def label(name):
         def deco(fn):
-            traccia.append(f"applico {nome}")
+            trace.append(f"apply {name}")
 
             @functools.wraps(fn)
             def w(*a):
-                traccia.append(f"entro {nome}")
+                trace.append(f"enter {name}")
                 r = fn(*a)
-                traccia.append(f"esco {nome}")
+                trace.append(f"exit {name}")
                 return r
             return w
         return deco
 
-    @etichetta("A")
-    @etichetta("B")
+    @label("A")
+    @label("B")
     def f():
-        traccia.append("f")
+        trace.append("f")
     f()
-    return traccia
+    return trace
 
 
 # =============================================================================
 # DEMO
 # =============================================================================
-@cronometra
-def lenta(x: int) -> int:
-    """Doc originale."""
+@timed
+def slow(x: int) -> int:
+    """Original docstring."""
     time.sleep(0.05)
     return x * 2
 
 
-@logga
-def dividi(a: int, b: int) -> float:
+@logged
+def divide(a: int, b: int) -> float:
     return a / b
 
 
-@conta_chiamate
-def saluta(n: str) -> str:
-    return f"ciao {n}"
+@count_calls
+def greet(n: str) -> str:
+    return f"hi {n}"
 
 
-stato = {"n": 0}
+state = {"n": 0}
 
 
-@riprova(tentativi=3, eccezioni=(TimeoutError,))
-def instabile() -> str:
-    stato["n"] += 1
-    if stato["n"] < 3:
+@retry(attempts=3, exceptions=(TimeoutError,))
+def flaky() -> str:
+    state["n"] += 1
+    if state["n"] < 3:
         raise TimeoutError
-    return f"ok al tentativo {stato['n']}"
+    return f"ok on attempt {state['n']}"
 
 
-@limita_frequenza(10)
-def chiama_api(i: int) -> int:
+@rate_limited(10)
+def call_api(i: int) -> int:
     return i
 
 
-@memoizza
+@memoize
 def fib(n: int) -> int:
     return n if n < 2 else fib(n - 1) + fib(n - 2)
 
 
-@valida_tipi
-def crea_utente(nome: str, eta: int) -> str:
-    return f"{nome} ({eta})"
+@check_types
+def create_user(name: str, age: int) -> str:
+    return f"{name} ({age})"
 
 
-@deprecata("usa nuova_funzione")
-def vecchia() -> str:
-    return "vecchia"
+@deprecated("use new_function")
+def old() -> str:
+    return "old"
 
 
-@cronometra_sync_e_async
-async def scarica_async() -> str:
+@timed_sync_and_async
+async def download_async() -> str:
     await asyncio.sleep(0.05)
-    return "dati"
+    return "data"
 
 
-@con_o_senza_parentesi
+@with_or_without_parens
 def a() -> str:
-    return "senza parentesi"
+    return "without parentheses"
 
 
-@con_o_senza_parentesi(prefisso="[!]")
+@with_or_without_parens(prefix="[!]")
 def b() -> str:
-    return "con parentesi"
+    return "with parentheses"
 
 
-@registra("csv")
-def esporta_csv(dati: list) -> str:
-    return ",".join(map(str, dati))
+@register("csv")
+def export_csv(data: list) -> str:
+    return ",".join(map(str, data))
 
 
 @singleton
 class Config:
     def __init__(self) -> None:
-        self.valori = {"debug": True}
+        self.values = {"debug": True}
 
 
-@con_timeout(0.1)
-def bloccante(s: float) -> str:
+@with_timeout(0.1)
+def blocking(s: float) -> str:
     time.sleep(s)
-    return "finita"
+    return "finished"
 
 
-@richiede_ruolo("admin")
-def cancella_tutto(utente: dict) -> str:
-    return "cancellato"
+@requires_role("admin")
+def delete_everything(user: dict) -> str:
+    return "deleted"
 
 
-class ConnFinta:
-    aperte = 0
+class FakeConn:
+    open_count = 0
 
     def __init__(self) -> None:
-        ConnFinta.aperte += 1
+        FakeConn.open_count += 1
 
     def close(self) -> None:
-        ConnFinta.aperte -= 1
+        FakeConn.open_count -= 1
 
 
-@inietta_connessione(ConnFinta)
-def conta_ordini(cliente: str, conn: ConnFinta) -> str:
-    return f"ordini di {cliente} (connessioni aperte ora: {ConnFinta.aperte})"
+@inject_connection(FakeConn)
+def count_orders(customer: str, conn: FakeConn) -> str:
+    return f"orders for {customer} (connections open now: {FakeConn.open_count})"
 
 
-@misura_metodi
-class Servizio:
-    def lavora(self) -> str:
+@time_all_methods
+class Service:
+    def work(self) -> str:
         time.sleep(0.01)
-        return "fatto"
+        return "done"
 
 
 if __name__ == "__main__":
-    print("cronometra:", lenta(2), "| nome/doc conservati:", lenta.__name__, lenta.__doc__)
-    dividi(1, 2)
+    print("timed:", slow(2), "| name/doc kept:", slow.__name__, slow.__doc__)
+    divide(1, 2)
     try:
-        dividi(1, 0)
+        divide(1, 0)
     except ZeroDivisionError:
         pass
-    saluta("a"); saluta("b")
-    print("conta_chiamate:", saluta.chiamate)
-    print("riprova:", instabile())
-    inizio = time.perf_counter()
-    [chiama_api(i) for i in range(5)]
-    print(f"limita_frequenza: 5 chiamate a 10/s in {time.perf_counter() - inizio:.2f}s")
-    print("memoizza: fib(80) =", fib(80))
+    greet("a"); greet("b")
+    print("count_calls:", greet.calls)
+    print("retry:", flaky())
+    start = time.perf_counter()
+    [call_api(i) for i in range(5)]
+    print(f"rate_limited: 5 calls at 10/s in {time.perf_counter() - start:.2f}s")
+    print("memoize: fib(80) =", fib(80))
     try:
-        crea_utente("ann", "trenta")
+        create_user("ann", "thirty")
     except TypeError as e:
-        print("valida_tipi:", e)
+        print("check_types:", e)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        vecchia()
-        print("deprecata:", w[0].message)
-    print("cronometra_sync_e_async:", asyncio.run(scarica_async()))
-    print("con_o_senza_parentesi:", a(), "|", b())
-    print("registra:", REGISTRO["csv"]([1, 2, 3]))
+        old()
+        print("deprecated:", w[0].message)
+    print("timed_sync_and_async:", asyncio.run(download_async()))
+    print("with_or_without_parens:", a(), "|", b())
+    print("register:", REGISTRY["csv"]([1, 2, 3]))
     print("singleton:", Config() is Config())
-    print("con_timeout:", bloccante(0.01), end=" | ")
+    print("with_timeout:", blocking(0.01), end=" | ")
     try:
-        bloccante(0.5)
+        blocking(0.5)
     except TimeoutError as e:
         print(e)
-    print("richiede_ruolo:", cancella_tutto({"nome": "ann", "ruoli": ["admin"]}), end=" | ")
+    print("requires_role:", delete_everything({"name": "ann", "roles": ["admin"]}), end=" | ")
     try:
-        cancella_tutto({"nome": "bob", "ruoli": []})
+        delete_everything({"name": "bob", "roles": []})
     except PermissionError as e:
         print(e)
-    print("inietta_connessione:", conta_ordini("ann"), "| dopo:", ConnFinta.aperte)
-    print("misura_metodi:", Servizio().lavora())
-    print("ordine_dei_decoratori:", ordine_dei_decoratori())
+    print("inject_connection:", count_orders("ann"), "| after:", FakeConn.open_count)
+    print("time_all_methods:", Service().work())
+    print("decorator_order:", decorator_order())

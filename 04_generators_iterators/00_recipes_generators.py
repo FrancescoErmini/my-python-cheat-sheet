@@ -1,35 +1,35 @@
 """
-RICETTE GENERATORI E ITERATORI - dati grandi, lazy, a blocchi, in streaming
-============================================================================
-Trova il tuo caso nella tabella, vai alla funzione: sotto la firma trovi
-USA QUANDO / COSA FA / ATTENZIONE. Demo: `python 04_generators_iterators/00_recipes_generators.py`
+GENERATOR AND ITERATOR RECIPES - large, lazy, batched and streaming data
+========================================================================
+Find your case in the index, jump to the function: under the signature you'll find
+USE WHEN / WHAT IT DOES / WATCH OUT. Demo: `python 04_generators_iterators/00_recipes_generators.py`
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. LEGGERE DATI GRANDI SENZA CARICARLI IN MEMORIA
+1. READ LARGE DATA WITHOUT LOADING IT INTO MEMORY
 
-  - leggi_righe()                          file di testo/log enorme da elaborare riga per riga.
-  - leggi_jsonl()                          file JSON Lines (un JSON per riga) grande, con righe forse corrotte.
-  - leggi_a_chunk_binari()                 file binario grande (upload, hash, copia) da leggere a pezzi.
-  - pagine_api()                           un'API restituisce i dati paginati e vuoi iterare su TUTTI gli elementi come se fossero una lista.
+  - read_lines()                           a huge text/log file to process line by line.
+  - read_jsonl()                           a large JSON Lines file (one JSON per line), possibly with corrupt lines.
+  - read_binary_chunks()                   a large binary file (upload, hashing, copying) to read in pieces.
+  - api_pages()                            an API returns paginated data and you want to iterate over ALL items as if they were one list.
 
-2. TRASFORMARE IN PIPELINE
+2. TRANSFORM AS A PIPELINE
 
-  - pipeline()                             filtra -> trasforma -> aggrega su tanti dati, senza liste intermedie.
-  - a_blocchi()                            devi elaborare a gruppi di N (insert nel DB, chiamate API batch).
-  - finestra_scorrevole()                  medie mobili, n-grammi, confronti tra elementi consecutivi.
-  - senza_duplicati()                      rimuovere duplicati da uno stream mantenendo l'ordine.
-  - appiattisci()                          lista di liste (anche a più livelli) da appiattire.
-  - unisci_ordinati()                      hai più sequenze GIÀ ordinate (file di log per giorno, shard) e vuoi un unico flusso ordinato.
-  - raggruppa_consecutivi()                raggruppare per chiave (es. ordini per cliente).
-  - primi_n()                              prendere i primi N elementi di un generatore (anche infinito).
+  - pipeline()                             filter -> transform -> aggregate over lots of data, with no intermediate lists.
+  - in_batches()                           you must process in groups of N (DB inserts, batched API calls).
+  - sliding_window()                       moving averages, n-grams, comparing consecutive items.
+  - unique()                               removing duplicates from a stream while keeping the order.
+  - flatten()                              a list of lists (possibly several levels deep) to flatten.
+  - merge_sorted()                         you have several ALREADY sorted sequences (daily log files, shards) and want one sorted stream.
+  - group_by_key()                         grouping by key (e.g. orders by customer).
+  - take()                                 taking the first N items of a generator (even an infinite one).
 
-3. ITERATORI E GENERATORI CON STATO
+3. STATEFUL ITERATORS AND GENERATORS
 
-  - Intervallo                             ti chiedono di scrivere un iterabile personalizzato (protocollo iteratore).
-  - media_mobile()                         un generatore deve RICEVERE valori nel tempo e mantenere stato (accumulatore, coroutine "classica").
-  - genera_id()                            sequenza infinita (id progressivi, retry infiniti, round-robin).
+  - Span                                   you need to write a custom iterable (iterator protocol).
+  - running_average()                      a generator must RECEIVE values over time and keep state (accumulator, "classic" generator-based coroutine).
+  - id_generator()                         an infinite sequence (incremental ids, endless retries, round-robin).
 <!-- /INDEX -->
 """
 import heapq
@@ -42,196 +42,196 @@ from typing import Any
 
 
 # =============================================================================
-# 1. LEGGERE DATI GRANDI SENZA CARICARLI IN MEMORIA
+# 1. READ LARGE DATA WITHOUT LOADING IT INTO MEMORY
 # =============================================================================
-def leggi_righe(path: Path) -> Iterator[str]:
+def read_lines(path: Path) -> Iterator[str]:
     """
-    USE WHEN:   file di testo/log enorme da elaborare riga per riga.
-    WHAT IT DOES:il file è già un iteratore lazy: yield di una riga alla volta senza '\\n'.
-    WATCH OUT:  non usare read()/readlines(): caricano tutto in RAM.
-    """
-    with path.open(encoding="utf-8") as f:
-        for riga in f:
-            yield riga.rstrip("\n")
-
-
-def leggi_jsonl(path: Path, errori: list | None = None) -> Iterator[dict]:
-    """
-    USE WHEN:   file JSON Lines (un JSON per riga) grande, con righe forse corrotte.
-    WHAT IT DOES:yield di un dict per riga; le righe non valide vengono saltate e
-                (opzionale) annotate in `errori`.
-    WATCH OUT:  per un UNICO JSON gigante (non jsonl) serve un parser incrementale (ijson).
+    USE WHEN:     a huge text/log file to process line by line.
+    WHAT IT DOES: the file object is already a lazy iterator: yields one line at a time without '\\n'.
+    WATCH OUT:    don't use read()/readlines(): they load everything into RAM.
     """
     with path.open(encoding="utf-8") as f:
-        for n, riga in enumerate(f, 1):
-            if not riga.strip():
+        for line in f:
+            yield line.rstrip("\n")
+
+
+def read_jsonl(path: Path, errors: list | None = None) -> Iterator[dict]:
+    """
+    USE WHEN:     a large JSON Lines file (one JSON per line), possibly with corrupt lines.
+    WHAT IT DOES: yields one dict per line; invalid lines are skipped and
+                  (optionally) recorded in `errors`.
+    WATCH OUT:    for ONE giant JSON document (not jsonl) you need an incremental parser (ijson).
+    """
+    with path.open(encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip():
                 continue
             try:
-                yield json.loads(riga)
+                yield json.loads(line)
             except json.JSONDecodeError:
-                if errori is not None:
-                    errori.append(n)
+                if errors is not None:
+                    errors.append(n)
 
 
-def leggi_a_chunk_binari(path: Path, dimensione: int = 1 << 20) -> Iterator[bytes]:
+def read_binary_chunks(path: Path, size: int = 1 << 20) -> Iterator[bytes]:
     """
-    USE WHEN:   file binario grande (upload, hash, copia) da leggere a pezzi.
-    WHAT IT DOES:iter(callable, sentinel): chiama f.read(dimensione) finché restituisce b"".
-    WATCH OUT:  apri in modalità "rb".
+    USE WHEN:     a large binary file (upload, hashing, copying) to read in pieces.
+    WHAT IT DOES: iter(callable, sentinel): calls f.read(size) until it returns b"".
+    WATCH OUT:    open in "rb" mode.
     """
     with path.open("rb") as f:
-        yield from iter(lambda: f.read(dimensione), b"")
+        yield from iter(lambda: f.read(size), b"")
 
 
-def pagine_api(fetch_pagina: Callable[[int], list]) -> Iterator[Any]:
+def api_pages(fetch_page: Callable[[int], list]) -> Iterator[Any]:
     """
-    USE WHEN:   un'API restituisce i dati paginati e vuoi iterare su TUTTI gli elementi
-                come se fossero una lista.
-    WHAT IT DOES:chiede pagina 1, 2, 3... e fa yield di ogni elemento; si ferma alla
-                prima pagina vuota.
-    WATCH OUT:  lazy: la pagina successiva viene chiesta solo quando serve.
+    USE WHEN:     an API returns paginated data and you want to iterate over ALL items
+                  as if they were one list.
+    WHAT IT DOES: requests page 1, 2, 3... and yields every item; stops at the
+                  first empty page.
+    WATCH OUT:    lazy: the next page is only requested when needed.
     """
-    pagina = 1
-    while elementi := fetch_pagina(pagina):
-        yield from elementi
-        pagina += 1
+    page = 1
+    while items := fetch_page(page):
+        yield from items
+        page += 1
 
 
 # =============================================================================
-# 2. TRASFORMARE IN PIPELINE
+# 2. TRANSFORM AS A PIPELINE
 # =============================================================================
-def pipeline(records: Iterable[dict], filtro: Callable[[dict], bool],
-             trasforma: Callable[[dict], Any]) -> Iterator[Any]:
+def pipeline(records: Iterable[dict], keep: Callable[[dict], bool],
+             transform: Callable[[dict], Any]) -> Iterator[Any]:
     """
-    USE WHEN:   filtra -> trasforma -> aggrega su tanti dati, senza liste intermedie.
-    WHAT IT DOES:generator expression: ogni elemento attraversa tutta la pipeline
-                prima del successivo. Memoria costante.
-    WATCH OUT:  un generatore si consuma UNA volta: se ti serve due volte, ricrealo.
+    USE WHEN:     filter -> transform -> aggregate over lots of data, with no intermediate lists.
+    WHAT IT DOES: generator expression: each item goes through the whole pipeline
+                  before the next one. Constant memory.
+    WATCH OUT:    a generator can be consumed ONCE: if you need it twice, recreate it.
     """
-    return (trasforma(r) for r in records if filtro(r))
+    return (transform(r) for r in records if keep(r))
 
 
-def a_blocchi(items: Iterable, n: int) -> Iterator[list]:
+def in_batches(items: Iterable, n: int) -> Iterator[list]:
     """
-    USE WHEN:   devi elaborare a gruppi di N (insert nel DB, chiamate API batch).
-    WHAT IT DOES:islice prende i prossimi N; l'ultimo blocco può essere più corto.
-    WATCH OUT:  Python 3.12+: itertools.batched(items, n) fa lo stesso (tuple).
+    USE WHEN:     you must process in groups of N (DB inserts, batched API calls).
+    WHAT IT DOES: islice takes the next N; the last batch may be shorter.
+    WATCH OUT:    Python 3.12+: itertools.batched(items, n) does the same (as tuples).
     """
     it = iter(items)
-    while blocco := list(itertools.islice(it, n)):
-        yield blocco
+    while batch := list(itertools.islice(it, n)):
+        yield batch
 
 
-def finestra_scorrevole(items: Iterable, n: int) -> Iterator[tuple]:
+def sliding_window(items: Iterable, n: int) -> Iterator[tuple]:
     """
-    USE WHEN:   medie mobili, n-grammi, confronti tra elementi consecutivi.
-    WHAT IT DOES:deque(maxlen=n): yield di ogni finestra di n elementi consecutivi.
-    WATCH OUT:  per coppie consecutive basta itertools.pairwise.
+    USE WHEN:     moving averages, n-grams, comparing consecutive items.
+    WHAT IT DOES: deque(maxlen=n): yields every window of n consecutive items.
+    WATCH OUT:    for consecutive pairs itertools.pairwise is enough.
     """
-    finestra: deque = deque(maxlen=n)
+    window: deque = deque(maxlen=n)
     for x in items:
-        finestra.append(x)
-        if len(finestra) == n:
-            yield tuple(finestra)
+        window.append(x)
+        if len(window) == n:
+            yield tuple(window)
 
 
-def senza_duplicati(items: Iterable, chiave: Callable = lambda x: x) -> Iterator:
+def unique(items: Iterable, key: Callable = lambda x: x) -> Iterator:
     """
-    USE WHEN:   rimuovere duplicati da uno stream mantenendo l'ordine.
-    WHAT IT DOES:set dei già visti; yield solo la prima occorrenza.
-    WATCH OUT:  il set cresce con i valori distinti. Per liste piccole: dict.fromkeys(lista).
+    USE WHEN:     removing duplicates from a stream while keeping the order.
+    WHAT IT DOES: a set of seen keys; yields only the first occurrence.
+    WATCH OUT:    the set grows with the distinct values. For small lists: dict.fromkeys(lst).
     """
-    visti = set()
+    seen = set()
     for x in items:
-        k = chiave(x)
-        if k not in visti:
-            visti.add(k)
+        k = key(x)
+        if k not in seen:
+            seen.add(k)
             yield x
 
 
-def appiattisci(annidato: Iterable) -> Iterator:
+def flatten(nested: Iterable) -> Iterator:
     """
-    USE WHEN:   lista di liste (anche a più livelli) da appiattire.
-    WHAT IT DOES:ricorsione con `yield from`. Per un solo livello: itertools.chain.from_iterable.
-    WATCH OUT:  le stringhe sono iterabili: qui sono trattate come elementi singoli.
+    USE WHEN:     a list of lists (possibly several levels deep) to flatten.
+    WHAT IT DOES: recursion with `yield from`. For one level: itertools.chain.from_iterable.
+    WATCH OUT:    strings are iterable: here they are treated as single items.
     """
-    for x in annidato:
+    for x in nested:
         if isinstance(x, Iterable) and not isinstance(x, (str, bytes)):
-            yield from appiattisci(x)
+            yield from flatten(x)
         else:
             yield x
 
 
-def unisci_ordinati(*sorgenti: Iterable) -> Iterator:
+def merge_sorted(*sources: Iterable) -> Iterator:
     """
-    USE WHEN:   hai più sequenze GIÀ ordinate (file di log per giorno, shard)
-                e vuoi un unico flusso ordinato.
-    WHAT IT DOES:heapq.merge: lazy, non carica tutto in memoria.
-    WATCH OUT:  se gli input non sono ordinati il risultato non lo è.
+    USE WHEN:     you have several ALREADY sorted sequences (daily log files, shards)
+                  and want one sorted stream.
+    WHAT IT DOES: heapq.merge: lazy, doesn't load everything into memory.
+    WATCH OUT:    if the inputs aren't sorted, neither is the result.
     """
-    return heapq.merge(*sorgenti)
+    return heapq.merge(*sources)
 
 
-def raggruppa_consecutivi(items: Iterable, chiave: Callable) -> dict:
+def group_by_key(items: Iterable, key: Callable) -> dict:
     """
-    USE WHEN:   raggruppare per chiave (es. ordini per cliente).
-    WHAT IT DOES:itertools.groupby raggruppa elementi CONSECUTIVI con stessa chiave.
-    WATCH OUT:  devi prima ORDINARE per chiave, altrimenti ottieni gruppi spezzati.
-                Alternativa senza ordinamento: defaultdict(list).
+    USE WHEN:     grouping by key (e.g. orders by customer).
+    WHAT IT DOES: itertools.groupby groups CONSECUTIVE items with the same key.
+    WATCH OUT:    you must SORT by key first, otherwise you get split groups.
+                  Alternative without sorting: defaultdict(list).
     """
-    return {k: list(g) for k, g in itertools.groupby(sorted(items, key=chiave), key=chiave)}
+    return {k: list(g) for k, g in itertools.groupby(sorted(items, key=key), key=key)}
 
 
-def primi_n(items: Iterable, n: int) -> list:
+def take(items: Iterable, n: int) -> list:
     """
-    USE WHEN:   prendere i primi N elementi di un generatore (anche infinito).
-    WHAT IT DOES:itertools.islice(items, n).
-    WATCH OUT:  i generatori non supportano lo slicing gen[:5].
+    USE WHEN:     taking the first N items of a generator (even an infinite one).
+    WHAT IT DOES: itertools.islice(items, n).
+    WATCH OUT:    generators don't support slicing like gen[:5].
     """
     return list(itertools.islice(items, n))
 
 
 # =============================================================================
-# 3. ITERATORI E GENERATORI CON STATO
+# 3. STATEFUL ITERATORS AND GENERATORS
 # =============================================================================
-class Intervallo:
+class Span:
     """
-    USE WHEN:   ti chiedono di scrivere un iterabile personalizzato (protocollo iteratore).
-    WHAT IT DOES:__iter__ restituisce un NUOVO generatore a ogni chiamata, quindi
-                l'oggetto si può iterare più volte (come range).
-    WATCH OUT:  un ITERATORE (con __next__) si consuma una volta; un ITERABILE no.
+    USE WHEN:     you need to write a custom iterable (iterator protocol).
+    WHAT IT DOES: __iter__ returns a NEW generator on every call, so the object
+                  can be iterated several times (like range).
+    WATCH OUT:    an ITERATOR (with __next__) is consumed once; an ITERABLE is not.
     """
 
-    def __init__(self, inizio: int, fine: int, passo: int = 1) -> None:
-        self.inizio, self.fine, self.passo = inizio, fine, passo
+    def __init__(self, start: int, stop: int, step: int = 1) -> None:
+        self.start, self.stop, self.step = start, stop, step
 
     def __iter__(self) -> Iterator[int]:
-        x = self.inizio
-        while x < self.fine:
+        x = self.start
+        while x < self.stop:
             yield x
-            x += self.passo
+            x += self.step
 
 
-def media_mobile() -> Iterator[float]:
+def running_average() -> Iterator[float]:
     """
-    USE WHEN:   un generatore deve RICEVERE valori nel tempo e mantenere stato
-                (accumulatore, coroutine "classica").
-    WHAT IT DOES:`valore = yield media`: send(x) invia un valore e riceve la media aggiornata.
-    WATCH OUT:  va "innescato" con next(gen) prima del primo send.
+    USE WHEN:     a generator must RECEIVE values over time and keep state
+                  (accumulator, "classic" generator-based coroutine).
+    WHAT IT DOES: `value = yield avg`: send(x) sends a value and receives the updated average.
+    WATCH OUT:    it must be "primed" with next(gen) before the first send.
     """
-    totale, n, media = 0.0, 0, 0.0
+    total, n, avg = 0.0, 0, 0.0
     while True:
-        valore = yield media
-        totale += valore
+        value = yield avg
+        total += value
         n += 1
-        media = totale / n
+        avg = total / n
 
 
-def genera_id() -> Iterator[int]:
+def id_generator() -> Iterator[int]:
     """
-    USE WHEN:   sequenza infinita (id progressivi, retry infiniti, round-robin).
-    WHAT IT DOES:itertools.count(); per round-robin su una lista: itertools.cycle(lista).
-    WATCH OUT:  mai list() su un generatore infinito: usa islice o next().
+    USE WHEN:     an infinite sequence (incremental ids, endless retries, round-robin).
+    WHAT IT DOES: itertools.count(); for round-robin over a list: itertools.cycle(lst).
+    WATCH OUT:    never call list() on an infinite generator: use islice or next().
     """
     yield from itertools.count(1)
 
@@ -241,24 +241,24 @@ def genera_id() -> Iterator[int]:
 # =============================================================================
 if __name__ == "__main__":
     import tempfile
-    p = Path(tempfile.mkdtemp()) / "dati.jsonl"
-    p.write_text("\n".join([json.dumps({"id": i, "paese": "IT" if i % 2 else "FR", "prezzo": i})
-                            for i in range(10)] + ["{rotta"]), encoding="utf-8")
+    p = Path(tempfile.mkdtemp()) / "data.jsonl"
+    p.write_text("\n".join([json.dumps({"id": i, "country": "IT" if i % 2 else "FR", "price": i})
+                            for i in range(10)] + ["{broken"]), encoding="utf-8")
     err: list = []
-    print("leggi_righe:", primi_n(leggi_righe(p), 1))
-    print("leggi_jsonl:", sum(1 for _ in leggi_jsonl(p, err)), "record, righe rotte", err)
-    print("leggi_a_chunk_binari:", [len(c) for c in leggi_a_chunk_binari(p, 100)])
+    print("read_lines:", take(read_lines(p), 1))
+    print("read_jsonl:", sum(1 for _ in read_jsonl(p, err)), "records, broken lines", err)
+    print("read_binary_chunks:", [len(c) for c in read_binary_chunks(p, 100)])
     db = {1: ["a", "b"], 2: ["c"]}
-    print("pagine_api:", list(pagine_api(lambda n: db.get(n, []))))
-    print("pipeline:", sum(pipeline(leggi_jsonl(p), lambda r: r["paese"] == "IT", lambda r: r["prezzo"] * 1.22)))
-    print("a_blocchi:", list(a_blocchi(range(7), 3)))
-    print("finestra_scorrevole:", list(finestra_scorrevole([1, 2, 3, 4], 3)))
-    print("senza_duplicati:", list(senza_duplicati([3, 1, 3, 2, 1])))
-    print("appiattisci:", list(appiattisci([1, [2, [3, "ab"]], (4,)])))
-    print("unisci_ordinati:", list(unisci_ordinati([1, 4, 9], [2, 3, 10])))
-    print("raggruppa_consecutivi:", raggruppa_consecutivi(["ape", "bue", "asino"], lambda s: s[0]))
-    r = Intervallo(0, 6, 2)
-    print("Intervallo:", list(r), list(r))
-    m = media_mobile(); next(m)
-    print("media_mobile:", [m.send(v) for v in (10, 20, 30)])
-    print("genera_id:", primi_n(genera_id(), 3))
+    print("api_pages:", list(api_pages(lambda n: db.get(n, []))))
+    print("pipeline:", sum(pipeline(read_jsonl(p), lambda r: r["country"] == "IT", lambda r: r["price"] * 1.22)))
+    print("in_batches:", list(in_batches(range(7), 3)))
+    print("sliding_window:", list(sliding_window([1, 2, 3, 4], 3)))
+    print("unique:", list(unique([3, 1, 3, 2, 1])))
+    print("flatten:", list(flatten([1, [2, [3, "ab"]], (4,)])))
+    print("merge_sorted:", list(merge_sorted([1, 4, 9], [2, 3, 10])))
+    print("group_by_key:", group_by_key(["ant", "bee", "ape"], lambda s: s[0]))
+    r = Span(0, 6, 2)
+    print("Span:", list(r), list(r))
+    m = running_average(); next(m)
+    print("running_average:", [m.send(v) for v in (10, 20, 30)])
+    print("id_generator:", take(id_generator(), 3))

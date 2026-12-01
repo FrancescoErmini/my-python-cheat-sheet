@@ -8,35 +8,35 @@ The core idea through an everyday analogy, the essential operations, the minimal
 
 One function per use case. Under each signature: **USE WHEN / WHAT IT DOES / WATCH OUT**.
 
-**1. LEGGERE DATI GRANDI SENZA CARICARLI IN MEMORIA**
+**1. READ LARGE DATA WITHOUT LOADING IT INTO MEMORY**
 
 | Use when… | Function |
 |---|---|
-| file di testo/log enorme da elaborare riga per riga. | [`leggi_righe()`](00_recipes_generators.py#L47) |
-| file JSON Lines (un JSON per riga) grande, con righe forse corrotte. | [`leggi_jsonl()`](00_recipes_generators.py#L58) |
-| file binario grande (upload, hash, copia) da leggere a pezzi. | [`leggi_a_chunk_binari()`](00_recipes_generators.py#L76) |
-| un'API restituisce i dati paginati e vuoi iterare su TUTTI gli elementi come se fossero una lista. | [`pagine_api()`](00_recipes_generators.py#L86) |
+| a huge text/log file to process line by line. | [`read_lines()`](00_recipes_generators.py#L47) |
+| a large JSON Lines file (one JSON per line), possibly with corrupt lines. | [`read_jsonl()`](00_recipes_generators.py#L58) |
+| a large binary file (upload, hashing, copying) to read in pieces. | [`read_binary_chunks()`](00_recipes_generators.py#L76) |
+| an API returns paginated data and you want to iterate over ALL items as if they were one list. | [`api_pages()`](00_recipes_generators.py#L86) |
 
-**2. TRASFORMARE IN PIPELINE**
-
-| Use when… | Function |
-|---|---|
-| filtra -> trasforma -> aggrega su tanti dati, senza liste intermedie. | [`pipeline()`](00_recipes_generators.py#L103) |
-| devi elaborare a gruppi di N (insert nel DB, chiamate API batch). | [`a_blocchi()`](00_recipes_generators.py#L114) |
-| medie mobili, n-grammi, confronti tra elementi consecutivi. | [`finestra_scorrevole()`](00_recipes_generators.py#L125) |
-| rimuovere duplicati da uno stream mantenendo l'ordine. | [`senza_duplicati()`](00_recipes_generators.py#L138) |
-| lista di liste (anche a più livelli) da appiattire. | [`appiattisci()`](00_recipes_generators.py#L152) |
-| hai più sequenze GIÀ ordinate (file di log per giorno, shard) e vuoi un unico flusso ordinato. | [`unisci_ordinati()`](00_recipes_generators.py#L165) |
-| raggruppare per chiave (es. ordini per cliente). | [`raggruppa_consecutivi()`](00_recipes_generators.py#L175) |
-| prendere i primi N elementi di un generatore (anche infinito). | [`primi_n()`](00_recipes_generators.py#L185) |
-
-**3. ITERATORI E GENERATORI CON STATO**
+**2. TRANSFORM AS A PIPELINE**
 
 | Use when… | Function |
 |---|---|
-| ti chiedono di scrivere un iterabile personalizzato (protocollo iteratore). | [`Intervallo`](00_recipes_generators.py#L197) |
-| un generatore deve RICEVERE valori nel tempo e mantenere stato (accumulatore, coroutine "classica"). | [`media_mobile()`](00_recipes_generators.py#L215) |
-| sequenza infinita (id progressivi, retry infiniti, round-robin). | [`genera_id()`](00_recipes_generators.py#L230) |
+| filter -> transform -> aggregate over lots of data, with no intermediate lists. | [`pipeline()`](00_recipes_generators.py#L103) |
+| you must process in groups of N (DB inserts, batched API calls). | [`in_batches()`](00_recipes_generators.py#L114) |
+| moving averages, n-grams, comparing consecutive items. | [`sliding_window()`](00_recipes_generators.py#L125) |
+| removing duplicates from a stream while keeping the order. | [`unique()`](00_recipes_generators.py#L138) |
+| a list of lists (possibly several levels deep) to flatten. | [`flatten()`](00_recipes_generators.py#L152) |
+| you have several ALREADY sorted sequences (daily log files, shards) and want one sorted stream. | [`merge_sorted()`](00_recipes_generators.py#L165) |
+| grouping by key (e.g. orders by customer). | [`group_by_key()`](00_recipes_generators.py#L175) |
+| taking the first N items of a generator (even an infinite one). | [`take()`](00_recipes_generators.py#L185) |
+
+**3. STATEFUL ITERATORS AND GENERATORS**
+
+| Use when… | Function |
+|---|---|
+| you need to write a custom iterable (iterator protocol). | [`Span`](00_recipes_generators.py#L197) |
+| a generator must RECEIVE values over time and keep state (accumulator, "classic" generator-based coroutine). | [`running_average()`](00_recipes_generators.py#L215) |
+| an infinite sequence (incremental ids, endless retries, round-robin). | [`id_generator()`](00_recipes_generators.py#L230) |
 
 ## Deep dives
 

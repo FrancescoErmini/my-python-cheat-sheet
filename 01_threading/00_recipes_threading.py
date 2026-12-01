@@ -1,47 +1,47 @@
 """
-RICETTE THREADING - una funzione per ogni caso d'uso tipico
-============================================================
-Leggi la tabella, trova il tuo caso, vai alla funzione: sotto la firma
-trovi USA QUANDO / COSA FA / ATTENZIONE. Ogni funzione è indipendente
-e copiabile. Demo di tutte: `python 01_threading/00_recipes_threading.py`
+THREADING RECIPES - one function per common use case
+====================================================
+Find your case in the index, jump to the function: under the signature you'll
+find USE WHEN / WHAT IT DOES / WATCH OUT. Every function is independent and
+copy-pasteable. Run the demo: `python 01_threading/00_recipes_threading.py`
 
-I thread servono per lavoro I/O-bound (rete, disco, sleep). Per CPU-bound -> 02_multiprocessing.
+Threads are for I/O-bound work (network, disk, sleep). For CPU-bound work -> 02_multiprocessing.
 
 <!-- INDEX -->
 INDEX (use case -> function)
 
-1. ESEGUIRE IN PARALLELO
+1. RUN IN PARALLEL
 
-  - parallelo_map()                        devi applicare la stessa funzione a tanti elementi e nessuno fallisce (o vuoi che il primo errore fermi tutto).
-  - parallelo_ok_e_falliti()               alcune chiamate possono fallire e vuoi comunque TUTTI i risultati, con riusciti e falliti separati.
-  - parallelo_con_progresso()              vuoi elaborare ogni risultato appena arriva (salvarlo, stampare l'avanzamento "7/20") invece di aspettare la fine.
-  - parallelo_con_retry()                  chiamate in parallelo che possono fallire in modo TEMPORANEO (timeout, rete, 429) e vanno riprovate.
-  - parallelo_con_timeout()                hai un tempo massimo TOTALE e vuoi i risultati arrivati entro quel tempo, scartando i lenti.
-  - parallelo_stop_al_primo_errore()       se un elemento fallisce non ha senso continuare (fail-fast), es. validazione di un batch "tutto o niente".
-  - primo_che_risponde()                   puoi chiedere la stessa cosa a più sorgenti (repliche, mirror, provider) e ti basta la PRIMA risposta valida (hedging / race).
+  - parallel_map()                         you apply the same function to many items and none of them fails (or you want the first error to stop everything).
+  - parallel_collect_errors()              some calls may fail and you still want ALL the results, with successes and failures kept apart.
+  - parallel_with_progress()               you want to handle each result as soon as it arrives (save it, print progress "7/20") instead of waiting for the end.
+  - parallel_with_retry()                  parallel calls that can fail TRANSIENTLY (timeout, network, 429) and should be retried.
+  - parallel_with_timeout()                you have a TOTAL time budget and want whatever finished within it, dropping the slow ones.
+  - parallel_fail_fast()                   if one item fails there is no point continuing (fail-fast), e.g. validating an "all or nothing" batch.
+  - first_to_answer()                      you can ask several sources for the same thing (replicas, mirrors, providers) and the FIRST valid answer is enough (hedging / race).
 
-2. STATO CONDIVISO TRA THREAD
+2. SHARED STATE BETWEEN THREADS
 
-  - ContatoreThreadSafe                    più thread incrementano un contatore globale (chiamate riuscite, errori, byte scaricati...).
-  - conta_con_subtotali()                  il contatore condiviso è un collo di bottiglia (milioni di incrementi).
-  - DizionarioThreadSafe                   più thread leggono/scrivono la stessa mappa e fanno "se non c'è, crealo" (check-then-act), es. cache, registro sessioni.
-  - raccogli_risultati_da_thread()         usi threading.Thread "a mano" e devi raccogliere i risultati.
-  - oggetto_per_thread()                   un oggetto NON è thread-safe (sessione HTTP, connessione sqlite, parser) e vuoi un'istanza separata per ogni thread.
+  - ThreadSafeCounter                      several threads increment a global counter (successful calls, errors, bytes downloaded...).
+  - count_with_subtotals()                 the shared counter is a bottleneck (millions of increments).
+  - ThreadSafeDict                         several threads read/write the same map and do "create it if missing" (check-then-act), e.g. a cache or a session registry.
+  - collect_results_from_threads()         you use threading.Thread directly and need to collect the results.
+  - per_thread_object()                    an object is NOT thread-safe (HTTP session, sqlite connection, parser) and you want a separate instance per thread.
 
-3. CODE, WORKER, PRODUCER / CONSUMER
+3. QUEUES, WORKERS, PRODUCER / CONSUMER
 
-  - producer_consumer()                    gli elementi arrivano nel tempo (stream, file, altra coda) o sono troppi per creare un future ciascuno; vuoi N worker fissi.
-  - pipeline_a_stadi()                     il lavoro ha più fasi (scarica -> elabora -> salva) e vuoi che le fasi lavorino in parallelo tra loro.
-  - worker_in_background_fermabile()       serve un'attività periodica in background (heartbeat, flush metriche, polling) da fermare in modo pulito.
+  - producer_consumer()                    items arrive over time (stream, file, another queue) or are too many to create one future each; you want N fixed workers.
+  - staged_pipeline()                      the work has several phases (download -> process -> save) and you want the phases to run in parallel with each other.
+  - stoppable_background_worker()          you need a periodic background task (heartbeat, metrics flush, polling) that can be stopped cleanly.
 
-4. LIMITARE, COORDINARE, EVITARE DEADLOCK
+4. LIMIT, COORDINATE, AVOID DEADLOCK
 
-  - limita_accesso_risorsa()               hai tanti thread ma una risorsa che regge solo N accessi insieme (API con limite di connessioni, licenze, GPU).
-  - pool_con_rate_limit()                  chiamate in parallelo verso un'API con limite "N richieste al secondo".
-  - avvia_tutti_insieme()                  vuoi che N thread partano nello STESSO istante (test di carico, riprodurre una race condition).
-  - aspetta_condizione()                   un thread deve aspettare che un altro produca qualcosa (wait/notify), senza fare polling.
-  - trasferisci_senza_deadlock()           un'operazione deve prendere DUE (o più) lock insieme, es. trasferimento tra due conti, aggiornare due risorse.
-  - RisorsaConMetodiAnnidati               un metodo protetto da lock chiama un ALTRO metodo che prende lo stesso lock (es. deposita_due_volte -> deposita).
+  - limit_resource_access()                you have many threads but a resource that only handles N concurrent users (API with a connection limit, licences, GPU).
+  - pool_with_rate_limit()                 parallel calls to an API limited to "N requests per second".
+  - start_all_at_once()                    you want N threads to start at the SAME instant (load testing, reproducing a race condition).
+  - wait_for_condition()                   one thread must wait until another produces something (wait/notify), without polling.
+  - transfer_without_deadlock()            an operation must take TWO (or more) locks together, e.g. a transfer between two accounts, updating two resources.
+  - ResourceWithNestedMethods              a lock-protected method calls ANOTHER method that takes the same lock (e.g. deposit_twice -> deposit).
 <!-- /INDEX -->
 """
 import queue
@@ -55,42 +55,42 @@ from typing import Any
 
 
 # ---------------------------------------------------------------------------
-# Funzione finta usata nelle demo: lenta (~0.1s), alcuni id falliscono sempre
+# Fake function used in the demos: slow (~0.1s), some ids always fail
 # ---------------------------------------------------------------------------
-FALLISCONO = {3, 7}
+FAILING_IDS = {3, 7}
 
 
-def scarica(id: int) -> str:
+def download(id: int) -> str:
     time.sleep(0.1)
-    if id in FALLISCONO:
-        raise ConnectionError(f"id {id} non disponibile")
-    return f"dati-{id}"
+    if id in FAILING_IDS:
+        raise ConnectionError(f"id {id} unavailable")
+    return f"data-{id}"
 
 
 # =============================================================================
-# 1. ESEGUIRE IN PARALLELO
+# 1. RUN IN PARALLEL
 # =============================================================================
-def parallelo_map(fn: Callable, items: Iterable, workers: int = 5) -> list:
+def parallel_map(fn: Callable, items: Iterable, workers: int = 5) -> list:
     """
-    USE WHEN:   devi applicare la stessa funzione a tanti elementi e nessuno fallisce
-                (o vuoi che il primo errore fermi tutto).
-    WHAT IT DOES:ThreadPoolExecutor.map -> lista di risultati NELLO STESSO ORDINE degli input.
-    WATCH OUT:  se una chiamata solleva, l'eccezione esce mentre iteri e perdi
-                i risultati successivi. Se possono esserci errori usa parallelo_ok_e_falliti.
+    USE WHEN:     you apply the same function to many items and none of them fails
+                  (or you want the first error to stop everything).
+    WHAT IT DOES: ThreadPoolExecutor.map -> list of results IN THE SAME ORDER as the inputs.
+    WATCH OUT:    if a call raises, the exception surfaces while you iterate and you lose
+                  the remaining results. If errors are possible use parallel_collect_errors.
     """
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(fn, items))
 
 
-def parallelo_ok_e_falliti(fn: Callable, items: Iterable, workers: int = 5) -> tuple[dict, dict]:
+def parallel_collect_errors(fn: Callable, items: Iterable, workers: int = 5) -> tuple[dict, dict]:
     """
-    USE WHEN:   alcune chiamate possono fallire e vuoi comunque TUTTI i risultati,
-                con riusciti e falliti separati.
-    WHAT IT DOES:submit + as_completed; restituisce (ok: {item: risultato}, falliti: {item: eccezione}).
-                I risultati arrivano in ordine di completamento.
-    WATCH OUT:  serve la mappa future -> item per sapere chi è fallito.
+    USE WHEN:     some calls may fail and you still want ALL the results,
+                  with successes and failures kept apart.
+    WHAT IT DOES: submit + as_completed; returns (ok: {item: result}, failed: {item: exception}).
+                  Results arrive in completion order.
+    WATCH OUT:    you need the future -> item map to know which item failed.
     """
-    ok, falliti = {}, {}
+    ok, failed = {}, {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fn, item): item for item in items}
         for fut in as_completed(futures):
@@ -98,193 +98,193 @@ def parallelo_ok_e_falliti(fn: Callable, items: Iterable, workers: int = 5) -> t
             try:
                 ok[item] = fut.result()
             except Exception as e:
-                falliti[item] = e
-    return ok, falliti
+                failed[item] = e
+    return ok, failed
 
 
-def parallelo_con_progresso(fn: Callable, items: list, workers: int = 5,
-                            on_progress: Callable[[int, int], None] | None = None) -> dict:
+def parallel_with_progress(fn: Callable, items: list, workers: int = 5,
+                           on_progress: Callable[[int, int], None] | None = None) -> dict:
     """
-    USE WHEN:   vuoi elaborare ogni risultato appena arriva (salvarlo, stampare
-                l'avanzamento "7/20") invece di aspettare la fine.
-    WHAT IT DOES:as_completed + callback di progresso dal thread principale.
-    WATCH OUT:  la callback gira nel thread principale: niente lock necessari lì.
+    USE WHEN:     you want to handle each result as soon as it arrives (save it, print
+                  progress "7/20") instead of waiting for the end.
+    WHAT IT DOES: as_completed + a progress callback from the main thread.
+    WATCH OUT:    the callback runs in the main thread: no locks needed there.
     """
-    risultati, fatti = {}, 0
+    results, done = {}, 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fn, x): x for x in items}
         for fut in as_completed(futures):
-            fatti += 1
-            risultati[futures[fut]] = fut.exception() or fut.result()
+            done += 1
+            results[futures[fut]] = fut.exception() or fut.result()
             if on_progress:
-                on_progress(fatti, len(items))
-    return risultati
+                on_progress(done, len(items))
+    return results
 
 
-def parallelo_con_retry(fn: Callable, items: Iterable, workers: int = 5, tentativi: int = 3,
-                        riprova_su: tuple = (TimeoutError, ConnectionError),
+def parallel_with_retry(fn: Callable, items: Iterable, workers: int = 5, attempts: int = 3,
+                        retry_on: tuple = (TimeoutError, ConnectionError),
                         base: float = 0.05) -> tuple[dict, dict]:
     """
-    USE WHEN:   chiamate in parallelo che possono fallire in modo TEMPORANEO
-                (timeout, rete, 429) e vanno riprovate.
-    WHAT IT DOES:ogni item gira in un thread con il suo ciclo di retry e backoff
-                esponenziale + jitter; restituisce (ok, falliti) come sopra.
-    WATCH OUT:  riprova solo errori temporanei (riprova_su); un 401/400 non va riprovato.
-                Il retry sta DENTRO il thread: non blocca gli altri item.
+    USE WHEN:     parallel calls that can fail TRANSIENTLY (timeout, network, 429)
+                  and should be retried.
+    WHAT IT DOES: each item runs in a thread with its own retry loop, exponential backoff
+                  + jitter; returns (ok, failed) like parallel_collect_errors.
+    WATCH OUT:    only retry transient errors (retry_on); a 401/400 must not be retried.
+                  The retry lives INSIDE the thread: it doesn't block other items.
     """
-    def con_retry(item):
-        for i in range(tentativi):
+    def with_retry(item):
+        for i in range(attempts):
             try:
                 return fn(item)
-            except riprova_su:
-                if i == tentativi - 1:
+            except retry_on:
+                if i == attempts - 1:
                     raise
                 time.sleep(random.uniform(0, base * 2 ** i))
-    return parallelo_ok_e_falliti(con_retry, items, workers)
+    return parallel_collect_errors(with_retry, items, workers)
 
 
-def parallelo_con_timeout(fn: Callable, items: Iterable, timeout: float,
+def parallel_with_timeout(fn: Callable, items: Iterable, timeout: float,
                           workers: int = 5) -> tuple[dict, list]:
     """
-    USE WHEN:   hai un tempo massimo TOTALE e vuoi i risultati arrivati entro
-                quel tempo, scartando i lenti.
-    WHAT IT DOES:wait(futures, timeout) -> (finiti, non_finiti); restituisce
-                ({item: risultato} dei finiti senza errore, [item non finiti in tempo]).
-    WATCH OUT:  i thread lenti NON si possono uccidere: continuano in background.
-                Con shutdown(wait=False, cancel_futures=True) non li aspetti.
+    USE WHEN:     you have a TOTAL time budget and want whatever finished within it,
+                  dropping the slow ones.
+    WHAT IT DOES: wait(futures, timeout) -> (done, not_done); returns
+                  ({item: result} for those done without error, [items not done in time]).
+    WATCH OUT:    slow threads CANNOT be killed: they keep running in the background.
+                  shutdown(wait=False, cancel_futures=True) just stops you waiting for them.
     """
     pool = ThreadPoolExecutor(max_workers=workers)
     futures = {pool.submit(fn, x): x for x in items}
-    finiti, non_finiti = wait(futures, timeout=timeout)
+    done, not_done = wait(futures, timeout=timeout)
     pool.shutdown(wait=False, cancel_futures=True)
-    ok = {futures[f]: f.result() for f in finiti if f.exception() is None}
-    return ok, [futures[f] for f in non_finiti]
+    ok = {futures[f]: f.result() for f in done if f.exception() is None}
+    return ok, [futures[f] for f in not_done]
 
 
-def parallelo_stop_al_primo_errore(fn: Callable, items: Iterable, workers: int = 5) -> list:
+def parallel_fail_fast(fn: Callable, items: Iterable, workers: int = 5) -> list:
     """
-    USE WHEN:   se un elemento fallisce non ha senso continuare (fail-fast),
-                es. validazione di un batch "tutto o niente".
-    WHAT IT DOES:wait(..., FIRST_EXCEPTION); al primo errore cancella i task non
-                ancora partiti e rilancia l'eccezione. Se tutto ok -> risultati in ordine.
-    WATCH OUT:  i task GIÀ in esecuzione finiscono comunque (cancel non li ferma).
+    USE WHEN:     if one item fails there is no point continuing (fail-fast),
+                  e.g. validating an "all or nothing" batch.
+    WHAT IT DOES: wait(..., FIRST_EXCEPTION); on the first error, cancels tasks that haven't
+                  started yet and re-raises. If everything succeeds -> results in order.
+    WATCH OUT:    tasks ALREADY running still finish (cancel doesn't stop them).
     """
     items = list(items)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(fn, x) for x in items]
-        finiti, pendenti = wait(futures, return_when=FIRST_EXCEPTION)
-        for f in finiti:
+        done, pending = wait(futures, return_when=FIRST_EXCEPTION)
+        for f in done:
             if f.exception():
-                for p in pendenti:
+                for p in pending:
                     p.cancel()
                 raise f.exception()
         return [f.result() for f in futures]
 
 
-def primo_che_risponde(fns: list[Callable[[], Any]]) -> Any:
+def first_to_answer(fns: list[Callable[[], Any]]) -> Any:
     """
-    USE WHEN:   puoi chiedere la stessa cosa a più sorgenti (repliche, mirror,
-                provider) e ti basta la PRIMA risposta valida (hedging / race).
-    WHAT IT DOES:lancia tutte le funzioni; restituisce il primo risultato senza
-                errore; se falliscono tutte rilancia l'ultimo errore.
-    WATCH OUT:  le altre chiamate continuano in background (spreco di risorse).
+    USE WHEN:     you can ask several sources for the same thing (replicas, mirrors,
+                  providers) and the FIRST valid answer is enough (hedging / race).
+    WHAT IT DOES: starts every function; returns the first result without an error;
+                  if all of them fail, re-raises the last error.
+    WATCH OUT:    the other calls keep running in the background (wasted resources).
     """
     pool = ThreadPoolExecutor(max_workers=len(fns))
-    pendenti = {pool.submit(f) for f in fns}
-    ultimo_errore: BaseException | None = None
+    pending = {pool.submit(f) for f in fns}
+    last_error: BaseException | None = None
     try:
-        while pendenti:
-            finiti, pendenti = wait(pendenti, return_when=FIRST_COMPLETED)
-            for f in finiti:
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for f in done:
                 if f.exception() is None:
                     return f.result()
-                ultimo_errore = f.exception()
-        raise ultimo_errore  # type: ignore[misc]
+                last_error = f.exception()
+        raise last_error  # type: ignore[misc]
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
 
 # =============================================================================
-# 2. STATO CONDIVISO TRA THREAD
+# 2. SHARED STATE BETWEEN THREADS
 # =============================================================================
-class ContatoreThreadSafe:
+class ThreadSafeCounter:
     """
-    USE WHEN:   più thread incrementano un contatore globale (chiamate riuscite,
-                errori, byte scaricati...).
-    WHAT IT DOES:incremento protetto da Lock: leggi+somma+scrivi diventano atomici.
-    WATCH OUT:  `x += 1` NON è atomico nemmeno con il GIL. Tieni la sezione critica
-                corta: mai chiamate di rete dentro il lock.
+    USE WHEN:     several threads increment a global counter (successful calls,
+                  errors, bytes downloaded...).
+    WHAT IT DOES: increment guarded by a Lock: read + add + write become atomic.
+    WATCH OUT:    `x += 1` is NOT atomic, even with the GIL. Keep the critical section
+                  short: never make network calls while holding the lock.
     """
 
     def __init__(self) -> None:
-        self._valore = 0
+        self._value = 0
         self._lock = threading.Lock()
 
-    def incrementa(self, n: int = 1) -> None:
+    def increment(self, n: int = 1) -> None:
         with self._lock:
-            self._valore += n
+            self._value += n
 
     @property
-    def valore(self) -> int:
+    def value(self) -> int:
         with self._lock:
-            return self._valore
+            return self._value
 
 
-def conta_con_subtotali(fn: Callable[[Any], bool], items: list, n_thread: int = 4) -> int:
+def count_with_subtotals(fn: Callable[[Any], bool], items: list, n_threads: int = 4) -> int:
     """
-    USE WHEN:   il contatore condiviso è un collo di bottiglia (milioni di incrementi).
-    WHAT IT DOES:ogni thread conta in una variabile LOCALE e somma al totale UNA
-                volta sola alla fine (oppure fa return del subtotale: map-reduce).
-    WATCH OUT:  il totale è esatto solo alla fine; i valori intermedi sono in ritardo.
+    USE WHEN:     the shared counter is a bottleneck (millions of increments).
+    WHAT IT DOES: each thread counts in a LOCAL variable and adds to the total ONCE
+                  at the end (or returns its subtotal: map-reduce).
+    WATCH OUT:    the total is only exact at the end; intermediate values lag behind.
     """
-    def subtotale(fetta: list) -> int:
-        return sum(1 for x in fetta if fn(x))
-    with ThreadPoolExecutor(n_thread) as pool:
-        return sum(pool.map(subtotale, [items[i::n_thread] for i in range(n_thread)]))
+    def subtotal(chunk: list) -> int:
+        return sum(1 for x in chunk if fn(x))
+    with ThreadPoolExecutor(n_threads) as pool:
+        return sum(pool.map(subtotal, [items[i::n_threads] for i in range(n_threads)]))
 
 
-class DizionarioThreadSafe:
+class ThreadSafeDict:
     """
-    USE WHEN:   più thread leggono/scrivono la stessa mappa e fanno
-                "se non c'è, crealo" (check-then-act), es. cache, registro sessioni.
-    WHAT IT DOES:get_or_create sotto lock: la creazione avviene una sola volta per chiave.
-    WATCH OUT:  se la creazione è lenta, il lock globale blocca tutti: in quel caso
-                usa un lock per chiave (vedi deep_dives/03_race_condition_check_then_act.py L3)
-                o singleflight (11_caching).
+    USE WHEN:     several threads read/write the same map and do "create it if missing"
+                  (check-then-act), e.g. a cache or a session registry.
+    WHAT IT DOES: get_or_create under a lock: creation happens only once per key.
+    WATCH OUT:    if creation is slow, the global lock blocks everyone: then use a lock
+                  per key (see deep_dives/03_race_condition_check_then_act.py L3)
+                  or singleflight (11_caching).
     """
 
     def __init__(self) -> None:
-        self._dati: dict = {}
+        self._data: dict = {}
         self._lock = threading.Lock()
 
-    def get_or_create(self, chiave, crea: Callable[[], Any]):
+    def get_or_create(self, key, create: Callable[[], Any]):
         with self._lock:
-            if chiave not in self._dati:
-                self._dati[chiave] = crea()
-            return self._dati[chiave]
+            if key not in self._data:
+                self._data[key] = create()
+            return self._data[key]
 
     def snapshot(self) -> dict:
         with self._lock:
-            return dict(self._dati)          # copia: iterare il dict originale non è sicuro
+            return dict(self._data)          # copy: iterating the original dict is not safe
 
 
-def raccogli_risultati_da_thread(fn: Callable, items: list, n_thread: int = 3) -> list:
+def collect_results_from_threads(fn: Callable, items: list, n_threads: int = 3) -> list:
     """
-    USE WHEN:   usi threading.Thread "a mano" e devi raccogliere i risultati.
-    WHAT IT DOES:i thread mettono i risultati in una queue.Queue (già thread-safe),
-                il main li legge dopo join().
-    WATCH OUT:  Thread non restituisce valori: target non ha return utilizzabile.
-                Con ThreadPoolExecutor non serve tutto questo.
+    USE WHEN:     you use threading.Thread directly and need to collect the results.
+    WHAT IT DOES: threads put results in a queue.Queue (already thread-safe),
+                  main reads them after join().
+    WATCH OUT:    Thread doesn't return values: target's return value is lost.
+                  With ThreadPoolExecutor none of this is needed.
     """
     out: queue.Queue = queue.Queue()
 
-    def worker(fetta):
-        for x in fetta:
+    def worker(chunk):
+        for x in chunk:
             try:
                 out.put((x, fn(x), None))
             except Exception as e:
                 out.put((x, None, e))
-    ts = [threading.Thread(target=worker, args=(items[i::n_thread],)) for i in range(n_thread)]
+    ts = [threading.Thread(target=worker, args=(items[i::n_threads],)) for i in range(n_threads)]
     for t in ts:
         t.start()
     for t in ts:
@@ -292,91 +292,91 @@ def raccogli_risultati_da_thread(fn: Callable, items: list, n_thread: int = 3) -
     return list(out.queue)
 
 
-def oggetto_per_thread(crea: Callable[[], Any]) -> Callable[[], Any]:
+def per_thread_object(create: Callable[[], Any]) -> Callable[[], Any]:
     """
-    USE WHEN:   un oggetto NON è thread-safe (sessione HTTP, connessione sqlite,
-                parser) e vuoi un'istanza separata per ogni thread.
-    WHAT IT DOES:threading.local(): restituisce una funzione get() che crea l'oggetto
-                al primo uso in ogni thread e poi lo riusa.
-    WATCH OUT:  con un pool i thread vengono riusati, quindi l'oggetto vive quanto il pool.
+    USE WHEN:     an object is NOT thread-safe (HTTP session, sqlite connection,
+                  parser) and you want a separate instance per thread.
+    WHAT IT DOES: threading.local(): returns a get() function that creates the object
+                  on first use in each thread and reuses it afterwards.
+    WATCH OUT:    pool threads are reused, so the object lives as long as the pool.
     """
-    locale = threading.local()
+    local = threading.local()
 
     def get():
-        if not hasattr(locale, "obj"):
-            locale.obj = crea()
-        return locale.obj
+        if not hasattr(local, "obj"):
+            local.obj = create()
+        return local.obj
     return get
 
 
 # =============================================================================
-# 3. CODE, WORKER, PRODUCER / CONSUMER
+# 3. QUEUES, WORKERS, PRODUCER / CONSUMER
 # =============================================================================
-def producer_consumer(fn: Callable, items: Iterable, n_worker: int = 3,
+def producer_consumer(fn: Callable, items: Iterable, n_workers: int = 3,
                       maxsize: int = 10) -> tuple[dict, dict]:
     """
-    USE WHEN:   gli elementi arrivano nel tempo (stream, file, altra coda) o sono
-                troppi per creare un future ciascuno; vuoi N worker fissi.
-    WHAT IT DOES:producer mette in una Queue limitata (backpressure); N worker
-                prendono, elaborano, salvano in ok/falliti; un sentinel None per
-                worker li fa terminare; il main aspetta con join().
-    WATCH OUT:  un sentinel PER OGNI worker. Gestisci le eccezioni dentro il worker,
-                altrimenti muore e la coda resta bloccata.
+    USE WHEN:     items arrive over time (stream, file, another queue) or are too many
+                  to create one future each; you want N fixed workers.
+    WHAT IT DOES: the producer puts into a bounded Queue (backpressure); N workers take,
+                  process and store into ok/failed; one None sentinel per worker
+                  stops them; main waits with join().
+    WATCH OUT:    one sentinel PER worker. Handle exceptions inside the worker,
+                  otherwise it dies and the queue stays blocked.
     """
-    coda: queue.Queue = queue.Queue(maxsize=maxsize)
-    ok, falliti = {}, {}
+    q: queue.Queue = queue.Queue(maxsize=maxsize)
+    ok, failed = {}, {}
     lock = threading.Lock()
 
     def producer():
         for x in items:
-            coda.put(x)                     # si blocca se la coda è piena
-        for _ in range(n_worker):
-            coda.put(None)
+            q.put(x)                        # blocks if the queue is full
+        for _ in range(n_workers):
+            q.put(None)
 
     def worker():
-        while (x := coda.get()) is not None:
+        while (x := q.get()) is not None:
             try:
                 r = fn(x)
                 with lock:
                     ok[x] = r
             except Exception as e:
                 with lock:
-                    falliti[x] = e
+                    failed[x] = e
 
-    ts = [threading.Thread(target=producer)] + [threading.Thread(target=worker) for _ in range(n_worker)]
+    ts = [threading.Thread(target=producer)] + [threading.Thread(target=worker) for _ in range(n_workers)]
     for t in ts:
         t.start()
     for t in ts:
         t.join()
-    return ok, falliti
+    return ok, failed
 
 
-def pipeline_a_stadi(items: Iterable, stadio1: Callable, stadio2: Callable) -> list:
+def staged_pipeline(items: Iterable, stage1: Callable, stage2: Callable) -> list:
     """
-    USE WHEN:   il lavoro ha più fasi (scarica -> elabora -> salva) e vuoi che
-                le fasi lavorino in parallelo tra loro.
-    WHAT IT DOES:due code in catena: thread stadio1 -> coda -> thread stadio2 -> risultati.
-                Il sentinel si propaga da uno stadio al successivo.
-    WATCH OUT:  con più worker per stadio serve un sentinel per ognuno.
+    USE WHEN:     the work has several phases (download -> process -> save) and you want
+                  the phases to run in parallel with each other.
+    WHAT IT DOES: two chained queues: stage1 thread -> queue -> stage2 thread -> results.
+                  The sentinel propagates from one stage to the next.
+    WATCH OUT:    with several workers per stage you need one sentinel each.
     """
     q1: queue.Queue = queue.Queue(maxsize=5)
     q2: queue.Queue = queue.Queue(maxsize=5)
     out: list = []
 
-    def fase1():
+    def phase1():
         for x in items:
-            q1.put(stadio1(x))
+            q1.put(stage1(x))
         q1.put(None)
 
-    def fase2():
+    def phase2():
         while (x := q1.get()) is not None:
-            q2.put(stadio2(x))
+            q2.put(stage2(x))
         q2.put(None)
 
-    def raccogli():
+    def collect():
         while (x := q2.get()) is not None:
             out.append(x)
-    ts = [threading.Thread(target=f) for f in (fase1, fase2, raccogli)]
+    ts = [threading.Thread(target=f) for f in (phase1, phase2, collect)]
     for t in ts:
         t.start()
     for t in ts:
@@ -384,103 +384,103 @@ def pipeline_a_stadi(items: Iterable, stadio1: Callable, stadio2: Callable) -> l
     return out
 
 
-def worker_in_background_fermabile(lavoro: Callable[[], None], intervallo: float) -> Callable[[], None]:
+def stoppable_background_worker(job: Callable[[], None], interval: float) -> Callable[[], None]:
     """
-    USE WHEN:   serve un'attività periodica in background (heartbeat, flush
-                metriche, polling) da fermare in modo pulito.
-    WHAT IT DOES:avvia un thread che esegue lavoro() ogni `intervallo` secondi;
-                restituisce stop() che lo ferma e aspetta la fine.
-    WATCH OUT:  usa Event.wait(intervallo) invece di sleep: si sveglia subito allo stop.
-                daemon=True non esegue cleanup alla chiusura del programma.
+    USE WHEN:     you need a periodic background task (heartbeat, metrics flush,
+                  polling) that can be stopped cleanly.
+    WHAT IT DOES: starts a thread that runs job() every `interval` seconds;
+                  returns stop(), which stops it and waits for it to end.
+    WATCH OUT:    use Event.wait(interval) instead of sleep: it wakes up immediately on stop.
+                  daemon=True threads get no cleanup when the program exits.
     """
-    stop_evento = threading.Event()
+    stop_event = threading.Event()
 
     def loop():
-        while not stop_evento.wait(intervallo):
-            lavoro()
+        while not stop_event.wait(interval):
+            job()
     t = threading.Thread(target=loop, daemon=True)
     t.start()
 
     def stop():
-        stop_evento.set()
+        stop_event.set()
         t.join()
     return stop
 
 
 # =============================================================================
-# 4. LIMITARE, COORDINARE, EVITARE DEADLOCK
+# 4. LIMIT, COORDINATE, AVOID DEADLOCK
 # =============================================================================
-def limita_accesso_risorsa(fn: Callable, items: list, max_contemporanei: int,
-                           n_thread: int = 10) -> int:
+def limit_resource_access(fn: Callable, items: list, max_concurrent: int,
+                          n_threads: int = 10) -> int:
     """
-    USE WHEN:   hai tanti thread ma una risorsa che regge solo N accessi insieme
-                (API con limite di connessioni, licenze, GPU).
-    WHAT IT DOES:threading.BoundedSemaphore(N) attorno alla chiamata; restituisce
-                il picco di concorrenza osservato.
-    WATCH OUT:  limita la CONCORRENZA, non le richieste al secondo (-> rate limiter).
+    USE WHEN:     you have many threads but a resource that only handles N concurrent
+                  users (API with a connection limit, licences, GPU).
+    WHAT IT DOES: threading.BoundedSemaphore(N) around the call; returns the
+                  peak concurrency observed.
+    WATCH OUT:    it limits CONCURRENCY, not requests per second (-> rate limiter).
     """
-    sem = threading.BoundedSemaphore(max_contemporanei)
-    attivi = picco = 0
+    sem = threading.BoundedSemaphore(max_concurrent)
+    active = peak = 0
     lock = threading.Lock()
 
-    def protetta(x):
-        nonlocal attivi, picco
+    def guarded(x):
+        nonlocal active, peak
         with sem:
             with lock:
-                attivi += 1
-                picco = max(picco, attivi)
+                active += 1
+                peak = max(peak, active)
             try:
                 return fn(x)
             finally:
                 with lock:
-                    attivi -= 1
-    parallelo_ok_e_falliti(protetta, items, workers=n_thread)
-    return picco
+                    active -= 1
+    parallel_collect_errors(guarded, items, workers=n_threads)
+    return peak
 
 
-def pool_con_rate_limit(fn: Callable, items: list, per_secondo: float,
-                        workers: int = 5) -> tuple[dict, dict]:
+def pool_with_rate_limit(fn: Callable, items: list, per_second: float,
+                         workers: int = 5) -> tuple[dict, dict]:
     """
-    USE WHEN:   chiamate in parallelo verso un'API con limite "N richieste al secondo".
-    WHAT IT DOES:i thread condividono un token bucket con lock; ognuno aspetta il
-                proprio turno prima di chiamare fn.
-    WATCH OUT:  dormi FUORI dal lock. Su più processi/pod serve Redis (10_resilience).
+    USE WHEN:     parallel calls to an API limited to "N requests per second".
+    WHAT IT DOES: threads share a schedule guarded by a lock; each one waits for its
+                  slot before calling fn.
+    WATCH OUT:    sleep OUTSIDE the lock. Across processes/pods you need Redis (10_resilience).
     """
     lock = threading.Lock()
-    prossimo = [time.monotonic()]
-    intervallo = 1 / per_secondo
+    next_slot = [time.monotonic()]
+    interval = 1 / per_second
 
-    def attendi_turno():
+    def wait_for_slot():
         with lock:
-            ora = time.monotonic()
-            turno = max(ora, prossimo[0])
-            prossimo[0] = turno + intervallo
-        time.sleep(max(0.0, turno - ora))
+            now = time.monotonic()
+            slot = max(now, next_slot[0])
+            next_slot[0] = slot + interval
+        time.sleep(max(0.0, slot - now))
 
-    def limitata(x):
-        attendi_turno()
+    def limited(x):
+        wait_for_slot()
         return fn(x)
-    return parallelo_ok_e_falliti(limitata, items, workers)
+    return parallel_collect_errors(limited, items, workers)
 
 
-def avvia_tutti_insieme(fn: Callable[[int], Any], n_thread: int) -> list:
+def start_all_at_once(fn: Callable[[int], Any], n_threads: int) -> list:
     """
-    USE WHEN:   vuoi che N thread partano nello STESSO istante (test di carico,
-                riprodurre una race condition).
-    WHAT IT DOES:threading.Barrier(n): ogni thread aspetta che tutti siano pronti.
-    WATCH OUT:  se un thread non arriva alla barriera gli altri aspettano per sempre
-                (usa Barrier(n, timeout=...)).
+    USE WHEN:     you want N threads to start at the SAME instant (load testing,
+                  reproducing a race condition).
+    WHAT IT DOES: threading.Barrier(n): each thread waits until all of them are ready.
+    WATCH OUT:    if one thread never reaches the barrier the others wait forever
+                  (use Barrier(n, timeout=...)).
     """
-    barriera = threading.Barrier(n_thread)
+    barrier = threading.Barrier(n_threads)
     out: list = []
     lock = threading.Lock()
 
     def w(i):
-        barriera.wait()
+        barrier.wait()
         r = fn(i)
         with lock:
             out.append(r)
-    ts = [threading.Thread(target=w, args=(i,)) for i in range(n_thread)]
+    ts = [threading.Thread(target=w, args=(i,)) for i in range(n_threads)]
     for t in ts:
         t.start()
     for t in ts:
@@ -488,67 +488,67 @@ def avvia_tutti_insieme(fn: Callable[[int], Any], n_thread: int) -> list:
     return out
 
 
-def aspetta_condizione() -> list:
+def wait_for_condition() -> list:
     """
-    USE WHEN:   un thread deve aspettare che un altro produca qualcosa
-                (wait/notify), senza fare polling.
-    WHAT IT DOES:threading.Condition: il consumer fa wait_for(predicato), il producer
-                modifica i dati e chiama notify().
-    WATCH OUT:  nella maggior parte dei casi una queue.Queue è più semplice e basta.
+    USE WHEN:     one thread must wait until another produces something
+                  (wait/notify), without polling.
+    WHAT IT DOES: threading.Condition: the consumer calls wait_for(predicate), the producer
+                  changes the data and calls notify().
+    WATCH OUT:    in most cases a queue.Queue is simpler and enough.
     """
     cond = threading.Condition()
-    dati: list = []
-    ricevuti: list = []
+    data: list = []
+    received: list = []
 
     def consumer():
         with cond:
-            cond.wait_for(lambda: len(dati) >= 3)   # rilascia il lock mentre aspetta
-            ricevuti.extend(dati)
+            cond.wait_for(lambda: len(data) >= 3)   # releases the lock while waiting
+            received.extend(data)
     t = threading.Thread(target=consumer)
     t.start()
     for i in range(3):
         with cond:
-            dati.append(i)
+            data.append(i)
             cond.notify()
     t.join()
-    return ricevuti
+    return received
 
 
-def trasferisci_senza_deadlock(a: dict, b: dict, importo: int) -> None:
+def transfer_without_deadlock(a: dict, b: dict, amount: int) -> None:
     """
-    USE WHEN:   un'operazione deve prendere DUE (o più) lock insieme, es. trasferimento
-                tra due conti, aggiornare due risorse.
-    WHAT IT DOES:acquisisce i lock sempre nello stesso ordine globale (per id):
-                elimina l'attesa circolare -> niente deadlock.
-    WATCH OUT:  tutti i punti del codice devono rispettare lo stesso ordine.
-                Alternativa: lock.acquire(timeout=...) e riprova con backoff.
+    USE WHEN:     an operation must take TWO (or more) locks together, e.g. a transfer
+                  between two accounts, updating two resources.
+    WHAT IT DOES: always acquires the locks in the same global order (by id):
+                  removes circular waiting -> no deadlock.
+    WATCH OUT:    every place in the code must follow the same order.
+                  Alternative: lock.acquire(timeout=...) and retry with backoff.
     """
-    primo, secondo = sorted((a, b), key=id)
-    with primo["lock"], secondo["lock"]:
-        a["saldo"] -= importo
-        b["saldo"] += importo
+    first, second = sorted((a, b), key=id)
+    with first["lock"], second["lock"]:
+        a["balance"] -= amount
+        b["balance"] += amount
 
 
-class RisorsaConMetodiAnnidati:
+class ResourceWithNestedMethods:
     """
-    USE WHEN:   un metodo protetto da lock chiama un ALTRO metodo che prende lo
-                stesso lock (es. deposita_due_volte -> deposita).
-    WHAT IT DOES:usa threading.RLock (rientrante): lo stesso thread può riacquisirlo.
-    WATCH OUT:  con Lock normale il thread si bloccherebbe da solo (self-deadlock).
+    USE WHEN:     a lock-protected method calls ANOTHER method that takes the same
+                  lock (e.g. deposit_twice -> deposit).
+    WHAT IT DOES: uses threading.RLock (re-entrant): the same thread can re-acquire it.
+    WATCH OUT:    with a plain Lock the thread would block on itself (self-deadlock).
     """
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self.saldo = 0
+        self.balance = 0
 
-    def deposita(self, x: int) -> None:
+    def deposit(self, x: int) -> None:
         with self._lock:
-            self.saldo += x
+            self.balance += x
 
-    def deposita_due_volte(self, x: int) -> None:
+    def deposit_twice(self, x: int) -> None:
         with self._lock:
-            self.deposita(x)
-            self.deposita(x)
+            self.deposit(x)
+            self.deposit(x)
 
 
 # =============================================================================
@@ -557,67 +557,67 @@ class RisorsaConMetodiAnnidati:
 if __name__ == "__main__":
     ids = list(range(1, 11))
 
-    def t(nome, fn):
-        inizio = time.perf_counter()
+    def t(name, fn):
+        start = time.perf_counter()
         r = fn()
-        print(f"{nome:<32} {time.perf_counter() - inizio:5.2f}s  {r}")
+        print(f"{name:<32} {time.perf_counter() - start:5.2f}s  {r}")
 
-    t("parallelo_map", lambda: parallelo_map(scarica, [1, 2, 4, 5]))
-    t("parallelo_ok_e_falliti", lambda: (lambda ok, ko: (len(ok), sorted(ko)))(*parallelo_ok_e_falliti(scarica, ids)))
-    t("parallelo_con_progresso", lambda: len(parallelo_con_progresso(
-        scarica, ids, on_progress=lambda f, n: print(f"   avanzamento {f}/{n}") if f in (1, n) else None)))
+    t("parallel_map", lambda: parallel_map(download, [1, 2, 4, 5]))
+    t("parallel_collect_errors", lambda: (lambda ok, ko: (len(ok), sorted(ko)))(*parallel_collect_errors(download, ids)))
+    t("parallel_with_progress", lambda: len(parallel_with_progress(
+        download, ids, on_progress=lambda d, n: print(f"   progress {d}/{n}") if d in (1, n) else None)))
 
-    n_chiamate = {"n": 0}
+    n_calls = {"n": 0}
 
-    def instabile(x):
-        n_chiamate["n"] += 1
+    def flaky(x):
+        n_calls["n"] += 1
         if random.random() < 0.5:
-            raise TimeoutError("temporaneo")
+            raise TimeoutError("transient")
         return x
     random.seed(1)
-    t("parallelo_con_retry", lambda: (lambda ok, ko: f"ok={len(ok)} falliti={len(ko)} chiamate={n_chiamate['n']}")(
-        *parallelo_con_retry(instabile, ids, tentativi=5)))
-    t("parallelo_con_timeout", lambda: (lambda ok, lenti: f"ok={len(ok)} lenti={lenti}")(
-        *parallelo_con_timeout(lambda x: time.sleep(0.5 if x == 9 else 0.05) or x, ids, timeout=0.3)))
+    t("parallel_with_retry", lambda: (lambda ok, ko: f"ok={len(ok)} failed={len(ko)} calls={n_calls['n']}")(
+        *parallel_with_retry(flaky, ids, attempts=5)))
+    t("parallel_with_timeout", lambda: (lambda ok, slow: f"ok={len(ok)} slow={slow}")(
+        *parallel_with_timeout(lambda x: time.sleep(0.5 if x == 9 else 0.05) or x, ids, timeout=0.3)))
     try:
-        parallelo_stop_al_primo_errore(scarica, ids)
+        parallel_fail_fast(download, ids)
     except ConnectionError as e:
-        print(f"{'parallelo_stop_al_primo_errore':<32} fermato: {e}")
-    t("primo_che_risponde", lambda: primo_che_risponde([
-        lambda: time.sleep(0.3) or "lento", lambda: time.sleep(0.05) or "veloce", lambda: 1 / 0]))
+        print(f"{'parallel_fail_fast':<32} stopped: {e}")
+    t("first_to_answer", lambda: first_to_answer([
+        lambda: time.sleep(0.3) or "slow", lambda: time.sleep(0.05) or "fast", lambda: 1 / 0]))
 
-    c = ContatoreThreadSafe()
-    parallelo_map(lambda _: c.incrementa(), range(1000), workers=8)
-    print(f"{'ContatoreThreadSafe':<32} {c.valore}")
-    t("conta_con_subtotali", lambda: conta_con_subtotali(lambda x: x % 2 == 0, list(range(100_000))))
-    d = DizionarioThreadSafe()
-    creati = ContatoreThreadSafe()
-    parallelo_map(lambda _: d.get_or_create("k", lambda: creati.incrementa() or "v"), range(20))
-    print(f"{'DizionarioThreadSafe':<32} creazioni={creati.valore}")
-    t("raccogli_risultati_da_thread", lambda: len(raccogli_risultati_da_thread(scarica, ids)))
-    get_sessione = oggetto_per_thread(lambda: object())
-    print(f"{'oggetto_per_thread':<32} sessioni distinte={len(set(parallelo_map(lambda _: id(get_sessione()), range(20), workers=4)))}")
+    c = ThreadSafeCounter()
+    parallel_map(lambda _: c.increment(), range(1000), workers=8)
+    print(f"{'ThreadSafeCounter':<32} {c.value}")
+    t("count_with_subtotals", lambda: count_with_subtotals(lambda x: x % 2 == 0, list(range(100_000))))
+    d = ThreadSafeDict()
+    created = ThreadSafeCounter()
+    parallel_map(lambda _: d.get_or_create("k", lambda: created.increment() or "v"), range(20))
+    print(f"{'ThreadSafeDict':<32} creations={created.value}")
+    t("collect_results_from_threads", lambda: len(collect_results_from_threads(download, ids)))
+    get_session = per_thread_object(lambda: object())
+    print(f"{'per_thread_object':<32} distinct sessions={len(set(parallel_map(lambda _: id(get_session()), range(20), workers=4)))}")
 
-    t("producer_consumer", lambda: (lambda ok, ko: (len(ok), sorted(ko)))(*producer_consumer(scarica, ids)))
-    t("pipeline_a_stadi", lambda: pipeline_a_stadi(range(5), lambda x: x * 10, lambda x: x + 1))
-    battiti = ContatoreThreadSafe()
-    stop = worker_in_background_fermabile(battiti.incrementa, 0.05)
+    t("producer_consumer", lambda: (lambda ok, ko: (len(ok), sorted(ko)))(*producer_consumer(download, ids)))
+    t("staged_pipeline", lambda: staged_pipeline(range(5), lambda x: x * 10, lambda x: x + 1))
+    beats = ThreadSafeCounter()
+    stop = stoppable_background_worker(beats.increment, 0.05)
     time.sleep(0.28)
     stop()
-    print(f"{'worker_in_background_fermabile':<32} battiti={battiti.valore}")
+    print(f"{'stoppable_background_worker':<32} beats={beats.value}")
 
-    t("limita_accesso_risorsa", lambda: f"picco={limita_accesso_risorsa(lambda x: time.sleep(0.05), list(range(20)), 3)}")
-    t("pool_con_rate_limit (10/s)", lambda: len(pool_con_rate_limit(lambda x: x, list(range(10)), per_secondo=10)[0]))
-    t("avvia_tutti_insieme", lambda: len(avvia_tutti_insieme(lambda i: time.perf_counter(), 5)))
-    t("aspetta_condizione", aspetta_condizione)
-    a, b = {"saldo": 100, "lock": threading.Lock()}, {"saldo": 100, "lock": threading.Lock()}
-    th = [threading.Thread(target=trasferisci_senza_deadlock, args=(a, b, 10)),
-          threading.Thread(target=trasferisci_senza_deadlock, args=(b, a, 20))]
+    t("limit_resource_access", lambda: f"peak={limit_resource_access(lambda x: time.sleep(0.05), list(range(20)), 3)}")
+    t("pool_with_rate_limit (10/s)", lambda: len(pool_with_rate_limit(lambda x: x, list(range(10)), per_second=10)[0]))
+    t("start_all_at_once", lambda: len(start_all_at_once(lambda i: time.perf_counter(), 5)))
+    t("wait_for_condition", wait_for_condition)
+    a, b = {"balance": 100, "lock": threading.Lock()}, {"balance": 100, "lock": threading.Lock()}
+    th = [threading.Thread(target=transfer_without_deadlock, args=(a, b, 10)),
+          threading.Thread(target=transfer_without_deadlock, args=(b, a, 20))]
     for x in th:
         x.start()
     for x in th:
         x.join()
-    print(f"{'trasferisci_senza_deadlock':<32} totale={a['saldo'] + b['saldo']}")
-    r = RisorsaConMetodiAnnidati()
-    r.deposita_due_volte(5)
-    print(f"{'RisorsaConMetodiAnnidati':<32} saldo={r.saldo}")
+    print(f"{'transfer_without_deadlock':<32} total={a['balance'] + b['balance']}")
+    r = ResourceWithNestedMethods()
+    r.deposit_twice(5)
+    print(f"{'ResourceWithNestedMethods':<32} balance={r.balance}")
