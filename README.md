@@ -10,6 +10,14 @@ Standard library only, Python 3.11+. Optional: `pip install pydantic` (08_oop/da
 
 **Find fast:** on GitHub press `t` and type a word (`lock`, `semaphore`, `lru`, `retry`), or Ctrl+F the keyword index at the bottom.
 
+## Esercizi progressivi (start here)
+
+Un solo scenario per file, risolto **parte per parte** dal caso semplice al più complesso, con commenti in italiano su cosa cambia a ogni passo e i tempi stampati. Testo dell'esercizio in cima a ogni file.
+
+| Esercizio | Parti | File |
+|---|---|---|
+| Threading: scaricare tanti id con una funzione lenta | 1. In serie → 2. Pool con map → 3. Pool con submit + as_completed → 4. Contatore condiviso → 5. Producer / consumer → 6. timeout per singolo id con future.result → 7. retry dentro il worker per errori temporanei | [`01_threading_scarica.py`](esercizi/01_threading_scarica.py) |
+
 ## Topics
 
 - [01. Threading](#01-threading): Lock, RLock, Condition, races, deadlock, Queue, pools
